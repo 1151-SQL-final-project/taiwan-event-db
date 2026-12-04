@@ -22,11 +22,14 @@ import urllib.parse
 import urllib.request
 import uuid
 
+import pyodbc
+
 import test_db
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PORT = 8769
 BASE = f"http://127.0.0.1:{PORT}"
+DB_COPY = None  # 測試用資料庫的路徑（main() 建好後填入），測優惠截止時間時直接寫入
 results: list[bool] = []
 
 
@@ -331,7 +334,8 @@ def run():
     status, data = api("POST", f"/api/admin/events/{event_id}/status", {"status": "上架中"}, token=admin)
     check("通過審核 → 上架中", status == 200 and data["action"] == "通過審核")
     found = search(keyword=title)
-    check("通過後搜尋得到", found["total"] == 1 and found["items"][0]["BestDiscountPrice"] == 400)
+    check("通過後搜尋得到，帶著學生價和早鳥價（卡片上標的價格）", found["total"] == 1
+          and found["items"][0]["StudentPrice"] == 400 and found["items"][0]["EarlyBirdPrice"] == 500)
     check("關鍵字用空格分開也找得到", search(keyword=f"{title[-6:]} 學習工作坊")["total"] == 1)
     check("通過後一般人看得到詳情", api("GET", f"/api/events/{event_id}")[0] == 200)
     status, copy = api("POST", "/api/merchant/events", {**event, "title": title + "（加場）"}, token=merchant)
@@ -432,6 +436,9 @@ def run():
     check("編號太大回傳 404，不是 500", api("GET", "/api/events/99999999999")[0] == 404
           and api("GET", "/api/admin/events/99999999999/review", token=admin)[0] == 404
           and api("POST", "/api/saves/99999999999", token=student)[0] == 404)
+    city_hits = search(keyword="高雄市")["items"]
+    check("關鍵字也比對縣市和地址", city_hits and all(e["CityName"] == "高雄市" or "高雄" in e["EventTitle"] + e["VenueName"]
+                                                   for e in city_hits), f"{len(city_hits)} 場")
     check("縣市編號太大、年份太小回傳 422，不是 500", api("GET", "/api/events?city_id=99999999999")[0] == 422
           and api("GET", "/api/events?date_from=0002-01-01")[0] == 422)
 
@@ -453,6 +460,30 @@ def run():
     check("管理員統計有各審核狀態和各縣市", status == 200 and data["statuses"] and data["cities"])
     check("商家不能看管理員統計", api("GET", "/api/admin/stats", token=merchant)[0] == 403)
 
+    print("【註冊的信箱與密碼】")
+    reg = lambda **kw: api("POST", "/api/auth/register", {"name": "檢查", "email": f"c{uuid.uuid4().hex[:8]}@example.com",
+                                                         "password": "password123", **kw})
+    status, data = reg(email="a b@example.com")
+    check("信箱有空格不能註冊", status == 400 and "空格" in data["detail"], data.get("detail"))
+    status, data = reg(password=" " * 10)
+    check("密碼全部是空白不能註冊", status == 400 and "空白" in data["detail"], data.get("detail"))
+    status, data = reg(password="short")
+    check("密碼太短：中文錯誤訊息", status == 400 and data["detail"] == "密碼要 8 到 128 個字", data.get("detail"))
+
+    print("【優惠截止時間】")
+    sample_id = search()["items"][0]["EventID"]
+    now = dt.datetime.now().replace(second=0, microsecond=0)
+    with pyodbc.connect("DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};DBQ=" + str(DB_COPY), autocommit=True) as conn:
+        for text, end in [("（測試）已過截止時間", now - dt.timedelta(minutes=1)), ("（測試）今天稍晚截止", now + dt.timedelta(minutes=5)),
+                          ("（測試）只有日期，今天截止", dt.datetime.combine(dt.date.today(), dt.time.min))]:
+            conn.execute("INSERT INTO DiscountTable (DiscountEvent_FK, DiscountType_FK, DiscountDescription, DiscountPrice, DiscountEndDate)"
+                         " VALUES (?, 4, ?, 1, ?)", sample_id, text, end)
+    time.sleep(6)  # Access 會把寫入暫留一下，後端（另一個程式）最多約 5 秒後才讀得到
+    valid = {d["DiscountDescription"]: d["IsValidNow"] for d in api("GET", f"/api/events/{sample_id}")[1]["Discounts"]}
+    check("有寫時間的優惠，過了時間就失效；只有日期的當天都有效",
+          valid.get("（測試）已過截止時間") is False and valid.get("（測試）今天稍晚截止") is True
+          and valid.get("（測試）只有日期，今天截止") is True, str(valid))
+
     print("【密碼錯太多次】")
     wrong = [api("POST", "/api/auth/login", {"email": "nobody@example.com", "password": "x"})[0] for _ in range(11)]
     check("同一個帳號錯 10 次後回傳 429", wrong == [401] * 10 + [429], str(wrong[-2:]))
@@ -466,8 +497,9 @@ def run():
 
 
 def main():
+    global DB_COPY
     tmp = pathlib.Path(tempfile.mkdtemp())
-    db_copy = test_db.build(tmp / "api.accdb")
+    db_copy = DB_COPY = test_db.build(tmp / "api.accdb")
     server = start_server(db_copy)
     try:
         run()

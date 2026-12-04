@@ -73,9 +73,9 @@ def count_from_heading(page):
 
 
 def search_state_reset(page):
-    """重新載入找活動頁（清掉前一次的搜尋條件）。"""
+    """重新打開找活動頁（清掉前一次的搜尋條件）。條件會留在網址裡，所以要從空白頁重新打開，不能只重新整理。"""
+    page.goto("about:blank")
     page.goto(BASE + "/#/search")
-    page.reload()
 
 
 def run(p):
@@ -116,11 +116,30 @@ def run(p):
               page.locator("label.chip:has-text('學生優惠') input").is_checked() and page.locator("[name=date_from]").input_value() != "")
     search_state_reset(page)
     expect(page.locator("#results .event-card").first).to_be_visible(timeout=15000)
-    check("篩選條件直接顯示，沒有「更多篩選」；今天、這個週末在日期旁，學生優惠在優惠裡",
-          page.locator("#filter-more").is_visible() and page.locator("#filter-toggle").count() == 0
+    check("電腦上篩選條件直接顯示（手機才收進「篩選條件」按鈕）；今天、這個週末在日期旁，學生優惠在優惠裡",
+          page.locator("#filter-more").is_visible() and not page.locator("#filter-toggle").is_visible()
           and page.locator(".quick-dates [data-quick=today]").is_visible() and page.locator(".quick-dates [data-quick=weekend]").is_visible()
           and page.locator("label.chip:has-text('學生優惠')").is_visible())
     check("卡片都有圖片或類別插圖", page.locator(".event-card").count() == page.locator(".event-card .event-thumb").count())
+    check("卡片大字是全票，不再顯示「NT$… 起」", " 起" not in " ".join(page.locator("#results .price").all_inner_texts()))
+    page.locator("#results .card-save").first.click()
+    check("沒登入按卡片的 ☆ → 到登入頁", waited(lambda: page.wait_for_url("**/#/login", timeout=5000)))
+    page.goto(BASE + "/#/search?keyword=" + urllib.parse.quote("音樂會"))
+    expect(page.locator("#results .event-card").first).to_be_visible(timeout=15000)
+    page.reload()
+    expect(page.locator("#results .event-card").first).to_be_visible(timeout=15000)
+    check("搜尋條件在網址裡，重新整理後還在", page.locator("[name=keyword]").input_value() == "音樂會"
+          and "keyword=" in page.url)
+    page.locator("#results .event-link").first.click()
+    expect(page.locator(".detail-head h1")).to_be_visible(timeout=10000)
+    page.locator(".back").click()
+    check("從搜尋結果點進活動，返回時搜尋條件還在", waited(lambda: expect(page.locator("[name=keyword]")).to_have_value("音樂會", timeout=10000)))
+    page.goto(BASE + "/#/")
+    page.locator("#home-weekend .event-link").first.click()
+    expect(page.locator(".detail-head h1")).to_be_visible(timeout=10000)
+    check("從首頁點進活動，返回連結回首頁", "回首頁" in page.locator(".back").inner_text())
+    search_state_reset(page)
+    expect(page.locator("#results .event-card").first).to_be_visible(timeout=15000)
     check("活動卡片不再顯示「票價未定」", "票價未定" not in page.locator("#results").inner_text())
     total = count_from_heading(page)
     check("找活動頁載入活動", total > 100, f"{total} 場")
@@ -180,8 +199,9 @@ def run(p):
     page.wait_for_timeout(3000)
     student = count_from_heading(page)
     check("優惠篩選：學生優惠", 0 < student < total, f"{student} 場")
-    check("學生優惠的卡片都標「有優惠」或免費",
-          all("有優惠" in t or "免費" in t for t in page.locator(".event-card").all_inner_texts()[:10]))
+    check("學生優惠的卡片都標出學生價或免費",
+          all("學生" in t or "免費" in t for t in page.locator(".event-card").all_inner_texts()[:10]))
+    check("勾了優惠，「只看免費」就不能勾", page.locator("[name=free_only]").is_disabled())
     page.locator("label.chip:has-text('學生優惠')").click()
 
     page.locator("[data-quick='weekend']").click()
@@ -248,6 +268,14 @@ def run(p):
     expect(page.locator("#save-btn")).to_have_text("✓ 已收藏")
     check("收藏成功", True)
     title = page.locator("h1").inner_text()
+    detail_url = page.url
+    search_state_reset(page)
+    star = page.locator("#results .card-save").nth(1)
+    star.click()
+    check("卡片的 ☆ 可以直接收藏", waited(lambda: expect(star).to_have_attribute("aria-pressed", "true", timeout=8000)))
+    star.click()
+    check("再按一次取消收藏", waited(lambda: expect(star).to_have_attribute("aria-pressed", "false", timeout=8000)))
+    page.goto(detail_url)
 
     page.goto(BASE + "/#/saves")
     expect(page.locator(".save-row").first).to_be_visible()
@@ -747,8 +775,10 @@ def run(p):
     expect(mpage.locator("#results .event-card").first).to_be_visible(timeout=15000)
     mpage.wait_for_timeout(1500)
     first_y = mpage.locator("#results .event-card").first.bounding_box()["y"] + mpage.evaluate("scrollY")
-    # 篩選條件全部直接顯示（不收合），卡片會比收合時（約 1,000px 內）後面
-    check("手機：第一張活動卡片在篩選條件下面，比最早的版本（約 1,863px）前面", first_y < 1800, f"{first_y:.0f}px")
+    # 手機的篩選條件收在「篩選條件」按鈕裡，第一張卡片要在 1,100px 內（以前全部攤開時約 1,300px）
+    check("手機：篩選條件收起來，第一張活動卡片在前面", first_y < 1100 and not mpage.locator("#filter-more").is_visible(), f"{first_y:.0f}px")
+    mpage.locator("#filter-toggle").click()
+    check("手機：按「篩選條件」展開", mpage.locator("#filter-more").is_visible() and mpage.locator("[name=city_id]").is_visible())
     mpage.screenshot(path=SHOTS / "05_phone_search.png")
     for email, name, path in [("merchant@example.com", "商家上架表單", "/#/merchant/new"), ("admin@example.com", "管理員後台", "/#/admin")]:
         mpage.goto(BASE + "/#/login")
