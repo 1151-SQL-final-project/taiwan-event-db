@@ -25,7 +25,7 @@ async function viewSearch() {
       <div class="filter-more" id="filter-more">
         <div class="filter-row">
           <label class="field"><span>縣市</span><select class="input" name="city_id"><option value="">全部縣市</option>
-            ${opts.cities.map((c) => `<option value="${c.CityID}">${esc(c.CityName)}</option>`).join("")}</select></label>
+            ${cityOptions(opts.cities)}</select></label>
           <label class="field"><span>類型</span><select class="input" name="category"><option value="">全部類型</option>
             ${categoryFilterOptions(opts)}</select></label>
         </div>
@@ -40,8 +40,8 @@ async function viewSearch() {
           </div>
         </div>
         <div class="filter-row dates">
-          <label class="field"><span>從</span><input class="input" type="date" name="date_from"></label>
-          <label class="field"><span>到</span><input class="input" type="date" name="date_to"></label>
+          <label class="field"><span>從</span><input class="input" type="date" name="date_from" min="2000-01-01" max="2100-12-31"></label>
+          <label class="field"><span>到</span><input class="input" type="date" name="date_to" min="2000-01-01" max="2100-12-31"></label>
           <div class="quick-dates" aria-label="快速選日期">
             <button type="button" class="btn" data-quick="today">今天</button>
             <button type="button" class="btn" data-quick="weekend">這個週末</button>
@@ -89,10 +89,23 @@ async function viewSearch() {
     if (!form.querySelector(`[name="${name}"]:checked`)) form.querySelector(`[name="${name}"][value=""]`).checked = true;
   });
   checkAll();
+  // 選了地區，縣市只列那個地區的；原本選的縣市不在裡面就改回全部
+  const limitCities = () => {
+    const region = form.querySelector('[name="region"]:checked').value, select = form.elements.city_id, current = select.value;
+    select.innerHTML = `<option value="">全部縣市</option>${cityOptions(opts.cities.filter((c) => !region || c.CityRegion === region))}`;
+    select.value = current;
+    if (select.selectedIndex < 0) select.value = "";
+  };
+  limitCities();
   document.getElementById("sort").value = initial.get("sort") || "date";
 
   form.addEventListener("submit", (e) => { e.preventDefault(); runSearch(form); });
-  form.addEventListener("reset", () => setTimeout(() => { checkAll(); runSearch(form, false); }));
+  form.addEventListener("reset", () => setTimeout(() => { checkAll(); limitCities(); runSearch(form, false); }));
+  form.querySelectorAll('[name="region"]').forEach((el) => el.addEventListener("change", limitCities));
+  // 日期打到一半（例如年份還沒打完）先不搜尋
+  ["date_from", "date_to"].forEach((name) => form.elements[name].addEventListener("change", (ev) => {
+    if (ev.target.checkValidity()) runSearch(form);
+  }));
   form.querySelectorAll('[name="region"], [name="phase"], [name="discount_type_id"], [name="free_only"], select').forEach((el) =>
     el.addEventListener("change", () => runSearch(form)));
   document.getElementById("sort").addEventListener("change", () => runSearch(form));
@@ -127,6 +140,9 @@ function placeHighlights() {
 
 // 活動狀態（單選）：即將開始／開賣 = 還沒開始，或還沒開賣；早鳥即將截止 = 14 天內截止，和下方區塊相同
 const PHASES = [["", "全部"], ["ongoing", "進行中"], ["upcoming", "即將開始／開賣"], ["early_bird", "早鳥即將截止"]];
+
+const cityOptions = (cities, selected = "") => cities.map((c) =>
+  `<option value="${c.CityID}" ${String(c.CityID) === String(selected) ? "selected" : ""}>${esc(c.CityName)}</option>`).join("");
 
 // 找活動的類型下拉選單：每組最上面是「整組」（例如全部學習類），下面是該組的各類別
 function categoryFilterOptions(opts) {

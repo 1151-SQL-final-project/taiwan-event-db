@@ -5,6 +5,8 @@
 
 async function viewEvent(id) {
   search.scrollY = window.scrollY;
+  const fromAdmin = !!document.getElementById("admin-body");
+  if (document.getElementById("admin-list")) admin.scrollY = window.scrollY; // 回活動管理時捲回原位
   app.innerHTML = '<div class="skeleton" style="min-height: 320px"></div>';
   const here = routeNow();
   const e = await api(`/api/events/${id}`);
@@ -17,7 +19,7 @@ async function viewEvent(id) {
   const longText = (e.EventDescription || "").length > 600;
   const isOwner = me && me.UserID === e.EventOrganizer_FK && me.UserRole === "商家";
   const canSave = !me || me.UserRole === "使用者";
-  const back = isOwner ? ["#/merchant", "← 回商家後台"] : me?.UserRole === "管理員" && e.EventStatus !== "上架中"
+  const back = isOwner ? ["#/merchant", "← 回商家後台"] : me?.UserRole === "管理員" && (fromAdmin || e.EventStatus !== "上架中")
     ? ["#/admin", "← 回管理員後台"] : ["#/search", "← 回搜尋結果"];
 
   app.innerHTML = `

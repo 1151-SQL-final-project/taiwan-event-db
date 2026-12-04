@@ -254,6 +254,7 @@ h2 { font-size: 1.15rem; }
 .stat-unit { font-weight: 700; font-size: 1.2rem; color: var(--brand-2); }
 .stat-chart { grid-area: chart; min-width: 0; }
 .stat-rank { grid-area: rank; }
+.stat-admin { grid-column: 1 / -1; min-width: 0; }
 .chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .legend { display: flex; gap: 14px; font-size: .85rem; color: var(--text-2); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
@@ -361,6 +362,7 @@ details.table-view summary { cursor: pointer; color: var(--accent-ink); font-siz
   color: #fff; font-size: .8rem; font-weight: 700; line-height: 1.6; font-variant-numeric: tabular-nums; }
 .admin-search { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
 .admin-search .input { max-width: 360px; }
+.admin-filters { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin: 10px 0; }
 .admin-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 18px; }
 .admin-row + .admin-row { border-top: 1px solid var(--line); }
 .admin-row a { color: var(--text); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }

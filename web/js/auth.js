@@ -31,7 +31,7 @@ async function viewLogin() {
         </form></details>
       ${home ? `<a class="btn btn-primary" href="${home[0]}">${home[1]}</a>` : ""}
       <button class="btn" id="logout">登出</button></section>`;
-    document.getElementById("logout").addEventListener("click", () => { logout(); search.params = null; viewLogin(); });
+    document.getElementById("logout").addEventListener("click", () => { logout(); search.params = null; viewLogin.returnTo = null; viewLogin(); });
     document.getElementById("pw-form").addEventListener("submit", async (ev) => {
       ev.preventDefault();
       const form = ev.target, f = form.elements, error = document.getElementById("pw-error");
@@ -117,7 +117,8 @@ async function viewLogin() {
       await loadMe();
       search.params = null; // 換帳號時清掉上一個人的搜尋條件
       toast(`歡迎，${me.UserName}`);
-      location.hash = viewLogin.returnTo || { "商家": "#/merchant", "管理員": "#/admin" }[me.UserRole] || "#/";
+      const returnTo = canOpen(viewLogin.returnTo) ? viewLogin.returnTo : null; // 這個角色不能看的頁面就不回去
+      location.hash = returnTo || { "商家": "#/merchant", "管理員": "#/admin" }[me.UserRole] || "#/";
       viewLogin.returnTo = null;
     } catch (err) {
       document.getElementById("auth-error").textContent = err.message;
@@ -134,6 +135,12 @@ async function viewLogin() {
     signIn("/api/auth/login", { email: b.dataset.email, password: DEMO_PASSWORD }, b)));
 }
 
+// 目前的角色能不能看這一頁（登入後要不要回到原本的頁面）
+function canOpen(hash) {
+  const owner = [["#/merchant", "商家"], ["#/admin", "管理員"], ["#/saves", "使用者"]].find(([path]) => hash?.startsWith(path));
+  return !!hash && (!owner || me.UserRole === owner[1]);
+}
+
 // ---------- 後台共用 ----------
 
 // 沒登入或角色不對時顯示提示，回傳 false
@@ -142,7 +149,9 @@ function requireRole(role, returnTo) {
   viewLogin.returnTo = returnTo;
   app.innerHTML = `<div class="card empty"><h2>這一頁只開放給${esc(role)}帳號</h2>
     <p>${me ? `目前登入的是${esc(me.UserRole)}帳號（${esc(me.UserName)}）。` : "請先登入。"}</p>
-    <a class="btn btn-primary" href="#/login">${me ? "切換帳號" : "登入／註冊"}</a></div>`;
+    <a class="btn btn-primary" href="#/login" id="switch-account">${me ? "切換帳號" : "登入／註冊"}</a></div>`;
+  // 切換帳號：先登出，登入頁才會是登入表單
+  document.getElementById("switch-account").addEventListener("click", () => { if (me) { logout(); search.params = null; } });
   return false;
 }
 
