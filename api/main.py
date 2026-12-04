@@ -55,6 +55,16 @@ async def invalid_request(request, exc):
     return await request_validation_exception_handler(request, exc)
 
 
+@app.middleware("http")
+async def revalidate_web_files(request, call_next):
+    """網頁檔案（index.html、js、css）每次都先問伺服器有沒有更新（沒更新時回 304，很快）。
+    不然瀏覽器可能拿快取的舊 js 配新的後端，例如更新後卡片的票價顯示不出來。"""
+    response = await call_next(request)
+    if not request.url.path.startswith(("/api/", "/uploads/")):
+        response.headers.setdefault("Cache-Control", "no-cache")
+    return response
+
+
 for module in (public, auth, saves, merchant, admin):
     app.include_router(module.router)
 

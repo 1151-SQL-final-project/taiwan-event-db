@@ -1,4 +1,5 @@
 """註冊、登入、目前登入的帳號（修改名稱）。"""
+import re
 import time
 
 import pyodbc
@@ -15,8 +16,20 @@ router = APIRouter()
 class RegisterBody(BaseModel):
     name: str = Field(min_length=1, max_length=20)
     email: str = Field(min_length=3, max_length=50)
-    password: str = Field(min_length=8, max_length=128)
+    password: str = Field(max_length=128)  # 長度在 check_password 檢查，錯誤訊息才是中文
     role: str = USER
+
+
+# 信箱：@ 前後都要有字、不能有空格，@ 後面要有「.」
+EMAIL_RE = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
+
+
+def check_password(password: str):
+    """密碼 8 到 128 個字，而且不能全部是空白。"""
+    if not 8 <= len(password) <= 128:
+        raise HTTPException(400, "密碼要 8 到 128 個字")
+    if not password.strip():
+        raise HTTPException(400, "密碼不能全部是空白")
 
 
 # 同一台電腦對同一個帳號，5 分鐘內密碼錯 10 次就先擋住。記在記憶體，重開後端會歸零
@@ -35,7 +48,10 @@ def register(body: RegisterBody):
         raise HTTPException(400, "身分只能選「使用者」或「商家」")
     if not body.name.strip():
         raise HTTPException(400, "名稱不能空白")
+    check_password(body.password)
     email = body.email.strip().lower()
+    if not EMAIL_RE.fullmatch(email):
+        raise HTTPException(400, "請輸入正確的電子郵件格式（不能有空格）")
     with db.connect() as conn:
         if db.run(conn, "user_by_email", email=email):
             raise HTTPException(409, "這個信箱已經註冊過了")
@@ -103,8 +119,7 @@ def update_my_password(body: PasswordBody, user: dict = Depends(current_user)):
     """修改密碼：要先輸入目前的密碼。密碼錯回 400（401 會讓網頁登出）。"""
     if user["UserEmail"] in DEMO_EMAILS:
         raise HTTPException(400, "示範帳號不能修改密碼")
-    if not 8 <= len(body.new_password) <= 128:
-        raise HTTPException(400, "新密碼要 8 到 128 個字")
+    check_password(body.new_password)
     with db.connect() as conn:
         rows = db.run(conn, "user_by_email", email=user["UserEmail"])
         if not rows or not security.verify_password(body.old_password, rows[0]["UserPasswordHash"]):

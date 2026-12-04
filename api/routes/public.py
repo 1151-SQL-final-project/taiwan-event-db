@@ -61,7 +61,7 @@ def search_events(
     只列出「上架中」而且還沒結束的活動（條件寫在 sql/search_events.sql）。
     活動狀態 phase：ongoing 進行中（已經開始）；upcoming 即將開始／開賣（還沒開始，或還沒開賣）；
     early_bird 早鳥即將截止（有 14 天內截止的早鳥優惠，和 early_bird_ending_soon.sql 相同）。
-    排序 sort：date 進行中的優先、再依開始日期；price 原價由低到高（票價未公布的排最後）；ending 快結束的排前面；
+    排序 sort：date 進行中的優先、再依開始日期；price 全票由低到高（和卡片上的大字相同，票價未公布的排最後）；ending 快結束的排前面；
     sale 還沒開賣的依開賣時間排前面，其他排後面。
     回傳 {total 總筆數, page, page_size, items 這一頁的活動}。
     """
@@ -100,12 +100,12 @@ def search_events(
             " WHERE d2.DiscountEvent_FK = e.EventID"
             f" AND d2.DiscountType_FK IN ({placeholders})"
             " AND (d2.DiscountStartDate IS NULL OR d2.DiscountStartDate <= Date())"
-            " AND (d2.DiscountEndDate IS NULL OR d2.DiscountEndDate >= Date()))"
+            " AND (d2.DiscountEndDate IS NULL OR d2.DiscountEndDate >= IIf(Int(d2.DiscountEndDate) = d2.DiscountEndDate, Date(), Now())))"
         )
         params.extend(discount_type_id)
-    for word in (keyword or "").split()[:10]:  # 空格分開的每個詞都要出現在名稱或場館
-        conditions.append("(e.EventTitle LIKE ? OR v.VenueName LIKE ?)")
-        params += [like_pattern(word)] * 2
+    for word in (keyword or "").split()[:10]:  # 空格分開的每個詞都要出現在活動名稱、場館、縣市或地址
+        conditions.append("(e.EventTitle LIKE ? OR v.VenueName LIKE ? OR ci.CityName LIKE ? OR v.VenueAddress LIKE ?)")
+        params += [like_pattern(word)] * 4
     if free_only:
         conditions.append("e.EventOriginalPrice = 0")
     if phase == "ongoing":
@@ -117,7 +117,8 @@ def search_events(
             "EXISTS (SELECT 1 FROM DiscountTable AS d3"
             " INNER JOIN DiscountTypeTable AS t3 ON d3.DiscountType_FK = t3.DiscountTypeID"
             " WHERE d3.DiscountEvent_FK = e.EventID AND t3.DiscountTypeName = '早鳥優惠'"
-            " AND d3.DiscountEndDate BETWEEN Date() AND DateAdd('d', 14, Date()))"
+            " AND d3.DiscountEndDate >= IIf(Int(d3.DiscountEndDate) = d3.DiscountEndDate, Date(), Now())"
+            " AND d3.DiscountEndDate < DateAdd('d', 15, Date()))"
         )
 
     order_by = {
