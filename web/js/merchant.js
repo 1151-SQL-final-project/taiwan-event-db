@@ -84,7 +84,27 @@ async function viewMerchant() {
     applyStatus();
     list.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   });
+  list.querySelectorAll("[data-remove-event]").forEach((b) => b.addEventListener("click", () =>
+    removeMyEvent(events.find((x) => x.EventID === Number(b.dataset.removeEvent)))));
   applyStatus();
+}
+
+// 上架中是下架；還沒公開的是撤回或刪除（有人收藏時改成已下架，規則在後端）
+const REMOVE_LABEL = { "上架中": "下架", "待審核": "撤回", "已退回": "刪除" };
+async function removeMyEvent(e) {
+  const label = REMOVE_LABEL[e.EventStatus];
+  const text = e.EventStatus === "上架中" ? "下架後使用者就看不到，也不能自己重新上架；要再上架可以複製成新活動送審。"
+    : e.SaveCount ? `有 ${e.SaveCount} 人收藏這場活動，所以會改成「已下架」，資料會留著。`
+    : "這場活動的資料和優惠會永久刪除，不能復原。";
+  if (!(await askConfirm(`要${label}「${e.EventTitle}」嗎？`, text, label))) return;
+  try {
+    const { result } = await api(`/api/merchant/events/${e.EventID}`, { method: "DELETE" });
+    store.set(`draft:${me.UserID}:${e.EventID}`, null);
+    toast(result === "deleted" ? "已刪除活動" : "已下架活動");
+  } catch (err) {
+    toast(err.message);
+  }
+  if (routeNow() === "#/merchant") viewMerchant();
 }
 
 // 和找活動的活動卡片一樣（圖片、類別、票價、日期、場館），左上角加審核狀態，下方加收藏數與操作按鈕
@@ -105,7 +125,8 @@ function merchantCard(e) {
         <span class="price ${p.muted ? "muted" : ""}">${esc(p.main)}</span>
         ${p.old ? `<span class="price-old">${esc(p.old)}</span>` : ""}
         ${e.EventStatus === "已下架" ? `<a class="btn m-edit" href="#/merchant/copy/${e.EventID}">複製成新活動</a>`
-          : `<a class="btn m-edit" href="#/merchant/edit/${e.EventID}">修改</a>`}
+          : `<button type="button" class="btn-text m-remove" data-remove-event="${e.EventID}">${REMOVE_LABEL[e.EventStatus]}</button>
+          <a class="btn m-edit" href="#/merchant/edit/${e.EventID}">修改</a>`}
       </div>
     </div>
   </article>`;
@@ -174,8 +195,10 @@ async function viewEventForm(id, copyId = null) {
       <label class="field"><span>活動名稱 <b class="req" aria-hidden="true">*</b></span><input class="input" name="title" required maxlength="100" value="${esc(e?.EventTitle ?? "")}"></label>
       <div class="form-grid">
         <label class="field"><span>類別 <b class="req" aria-hidden="true">*</b></span><select class="input" name="category_id" required><option value="">請選擇類別</option>${categoryOptions(opts, e?.EventCategory_FK)}</select></label>
-        <label class="field"><span>場館 <b class="req" aria-hidden="true">*</b></span><select class="input" name="venue_id" id="venue-select" required>
+        <div class="venue-field"><label class="field"><span>場館 <b class="req" aria-hidden="true">*</b></span><select class="input" name="venue_id" id="venue-select" required>
           <option value="">請選擇場館</option>${venueOptions(venues, e?.EventVenue_FK)}</select></label>
+          <input class="input" type="search" id="venue-search" placeholder="打字找場館，例如：松山" aria-label="打字找場館" aria-describedby="venue-hint">
+          <span class="muted small" id="venue-hint" aria-live="polite"></span></div>
         <label class="field"><span>開始日期 <b class="req" aria-hidden="true">*</b></span><input class="input" type="date" name="start_date" required value="${isoDay(e?.EventStartDate)}"></label>
         <label class="field"><span>結束日期 <b class="req" aria-hidden="true">*</b></span><input class="input" type="date" name="end_date" required value="${isoDay(e?.EventEndDate)}"></label>
         <label class="field"><span>全票價格（選填：免費填 0，未公布留空）</span><input class="input" type="number" min="0" max="10000000" name="price" value="${e?.EventOriginalPrice ?? ""}"></label>
@@ -245,6 +268,31 @@ async function viewEventForm(id, copyId = null) {
   form.addEventListener("input", syncForm);
   form.addEventListener("change", syncForm);
 
+  // 打字找場館：下拉選單只留下符合的場館（台、臺視為相同），只剩一個就直接選；目前選的一定留著
+  let venueList = venues;
+  const venueSelect = document.getElementById("venue-select");
+  const venueSearch = document.getElementById("venue-search");
+  const norm = (text) => text.toLowerCase().replaceAll("台", "臺");
+  const renderVenues = (list, value) => {
+    venueSelect.innerHTML = '<option value="">請選擇場館</option>' + venueOptions(list, null);
+    venueSelect.value = value;
+  };
+  const resetVenues = () => {
+    venueSearch.value = "";
+    document.getElementById("venue-hint").textContent = "";
+    renderVenues(venueList, venueSelect.value);
+  };
+  venueSearch.addEventListener("input", () => {
+    const words = norm(venueSearch.value).split(/\s+/).filter(Boolean);
+    const before = venueSelect.value;
+    const match = venueList.filter((v) => words.every((w) => norm(`${v.CityName} ${v.VenueName}`).includes(w)));
+    const value = words.length && match.length === 1 ? String(match[0].VenueID) : before;
+    renderVenues(venueList.filter((v) => match.includes(v) || String(v.VenueID) === value), value);
+    document.getElementById("venue-hint").textContent = !words.length ? "" : match.length ? `找到 ${match.length} 個場館` : "找不到，可以在下面新增場館";
+    if (value !== before) showOverlap();
+  });
+  venueSearch.addEventListener("keydown", (ev) => { if (ev.key === "Enter") ev.preventDefault(); }); // 不要送出表單
+
   // 草稿：每次修改就存在這台電腦的瀏覽器（依帳號、活動分開），離開再回來自動還原；送出成功或捨棄後刪掉
   const draftKey = `draft:${me.UserID}:${id || "new"}`;
   const draft = store.get(draftKey); // 先讀出來，下面準備表單時會重寫
@@ -260,6 +308,7 @@ async function viewEventForm(id, copyId = null) {
       [row.querySelector("[name=s_start]").value, row.querySelector("[name=s_end]").value]),
   });
   const writeForm = (d) => {
+    resetVenues();
     FIELDS.forEach((n) => { if (n !== "image_url") form.elements[n].value = d.fields[n] ?? ""; });
     setImage(d.fields.image_url);
     box.innerHTML = d.discounts.map((x) => discountRow(opts, x)).join("");
@@ -351,6 +400,7 @@ async function viewEventForm(id, copyId = null) {
       const src = await api(`/api/events/${sourceId}`);
       if (!form.isConnected) return;
       form.reset();
+      resetVenues();
       sessionBox.innerHTML = "";
       const set = (name, value) => (form.elements[name].value = value ?? "");
       set("title", src.EventTitle); set("category_id", src.EventCategory_FK); set("venue_id", src.EventVenue_FK);
@@ -368,6 +418,7 @@ async function viewEventForm(id, copyId = null) {
   // 清除全部：表單回到空白（帶入的資料、優惠、提醒、草稿都清掉）
   const clearForm = () => {
     form.reset();
+    resetVenues();
     setImage("");
     box.innerHTML = "";
     sessionBox.innerHTML = "";
@@ -407,7 +458,10 @@ async function viewEventForm(id, copyId = null) {
     if (!name || !address) { toast("請填寫場館名稱與地址"); return; }
     try {
       const { venue_id } = await api("/api/venues", { method: "POST", body: JSON.stringify({ name, address, city_id: Number(document.getElementById("v-city").value) }) });
-      document.getElementById("venue-select").innerHTML = '<option value="">請選擇場館</option>' + venueOptions(await api("/api/venues"), venue_id);
+      venueList = await api("/api/venues");
+      resetVenues();
+      venueSelect.value = venue_id;
+      saveDraft();
       document.getElementById("venue-new").open = false;
       showOverlap();
       toast("已新增場館");
@@ -444,6 +498,8 @@ async function viewEventForm(id, copyId = null) {
           url: body.url, event_id: id ? Number(id) : null }) }).catch(() => []);
         if (similar.length) { showSimilarWarning(form, similar, key); return; }
       }
+      if (id && e.EventStatus === "上架中" && !(await askConfirm("要送出修改嗎？",
+        "修改後要重新審核，審核通過前使用者會暫時看不到這場活動。", "儲存並送審"))) return;
       await api(id ? `/api/merchant/events/${id}` : "/api/merchant/events", { method: id ? "PUT" : "POST", body: JSON.stringify(body) });
       submitted = true;
       store.set(draftKey, null);

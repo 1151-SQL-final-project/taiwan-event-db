@@ -445,6 +445,9 @@ textarea.input { resize: vertical; font: inherit; }
 #add-discount, #add-session { margin-top: 10px; }
 .session-row { display: grid; gap: 10px; align-items: end; padding: 12px 0; border-top: 1px solid var(--line); grid-template-columns: 1fr 1fr auto; }
 @media (max-width: 560px) { .session-row { grid-template-columns: minmax(0, 1fr); } }
+.pw-box summary { cursor: pointer; color: var(--accent-ink); }
+.pw-box .form { margin-top: 10px; }
+.venue-field { display: grid; gap: 6px; align-content: start; }
 .req { color: var(--deal); font-weight: 700; }
 .draft-note { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .desc-count { align-self: flex-end; }

@@ -21,9 +21,34 @@ async function viewLogin() {
           <input class="input" name="name" required maxlength="20" value="${esc(me.UserName)}"></label>
         <button class="btn">儲存${nameLabel}</button>
       </form>
+      <details class="pw-box"><summary>修改密碼</summary>
+        <form class="form" id="pw-form">
+          <label class="field"><span>目前的密碼</span><input class="input" name="old_password" type="password" required autocomplete="current-password"></label>
+          <label class="field"><span>新密碼（至少 8 碼）</span><input class="input" name="new_password" type="password" required minlength="8" maxlength="128" autocomplete="new-password"></label>
+          <label class="field"><span>再輸入一次新密碼</span><input class="input" name="again" type="password" required autocomplete="new-password"></label>
+          <p class="error" id="pw-error" role="alert"></p>
+          <button class="btn">儲存新密碼</button>
+        </form></details>
       ${home ? `<a class="btn btn-primary" href="${home[0]}">${home[1]}</a>` : ""}
       <button class="btn" id="logout">登出</button></section>`;
     document.getElementById("logout").addEventListener("click", () => { logout(); search.params = null; viewLogin(); });
+    document.getElementById("pw-form").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const form = ev.target, f = form.elements, error = document.getElementById("pw-error");
+      error.textContent = "";
+      if (f.new_password.value !== f.again.value) { error.textContent = "兩次輸入的新密碼不一樣"; return; }
+      const button = form.querySelector("button");
+      button.disabled = true;
+      try {
+        await api("/api/me/password", { method: "PUT", body: JSON.stringify({ old_password: f.old_password.value, new_password: f.new_password.value }) });
+        form.reset();
+        toast("已更新密碼");
+      } catch (err) {
+        error.textContent = err.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
     document.getElementById("name-form").addEventListener("submit", async (ev) => {
       ev.preventDefault();
       const button = ev.target.querySelector("button");
