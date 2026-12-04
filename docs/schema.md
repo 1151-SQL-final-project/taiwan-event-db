@@ -39,9 +39,9 @@ v2 提案中其他確認過的規則都保留：`EventOriginalPrice` 可空值�
 | 欄位 | 型態 | 為什麼需要 |
 |---|---|---|
 | `EventSaleStartDate` 開賣時間 | 日期／時間（到時、分），可空值 | 熱門演唱會一開賣就賣完，只記活動日期不夠。OPENTIX 的活動從活動頁的結構化資料（`availabilityStarts`）取得；商家上架時自己填。空值 = 未提供或不用買票 |
-| `EventRejectReason` 退回理由 | 短文字 255，可空值 | 管理員退回時勾選的理由＋補充說明，商家依理由修改。商家修改送審、或管理員改成其他狀態時清成空值 |
+| `EventRejectReason` 退回理由 | 短文字 255，可空值 | 管理員退回或違規下架時勾選的理由＋補充說明，商家在後台看得到。商家修改送審、重新上架時清成空值。已下架而且有理由 = 違規下架；沒有理由 = 活動結束自動下架或商家自己下架 |
 
-退回理由的選項很少變動，所以放在後端（`api/common.py` 的 `REJECT_REASONS`），不另外建「退回理由類型表」，資料表維持 8 張。
+退回理由的選項很少變動，所以放在後端（`api/common.py` 的 `REJECT_REASONS`、`TAKEDOWN_REASONS`），不另外建「退回理由類型表」，資料表維持 8 張。
 
 ## 11/02 新增的兩個欄位（仍是 8 張表）
 
@@ -96,7 +96,7 @@ Access 沒有使用者權限分級，角色權限由後端（`api/common.py` 的
 |---|---|
 | CategoryTable | `CategoryGroup In ("學習類","休閒類")` |
 | CityTable | `CityRegion In ("北部","中部","南部","東部","離島")` |
-| EventTable | `EventEndDate >= EventStartDate`；開賣時間不能晚於活動結束日（`EventSaleStartDate < EventEndDate + 1`）；退回理由只有「已退回」的活動能填；`EventOriginalPrice >= 0`；`EventStatus In ("待審核","上架中","已退回","已下架")`，預設「待審核」 |
+| EventTable | `EventEndDate >= EventStartDate`；開賣時間不能晚於活動結束日（`EventSaleStartDate < EventEndDate + 1`）；理由只有「已退回」「已下架」的活動能填；`EventOriginalPrice >= 0`；`EventStatus In ("待審核","上架中","已退回","已下架")`，預設「待審核」 |
 | DiscountTable | `DiscountPrice >= 0`；截止日不能早於開始日；**早鳥優惠（編號 2）一定要填截止日** |
 | UserTable | `UserEmail Like "*@*.*"`、不可重複；`UserRole In ("使用者","商家","管理員")`，預設「使用者」 |
 | SaveTable | `SaveDate` 預設 `Now()`；同一人不能重複收藏同一活動 |

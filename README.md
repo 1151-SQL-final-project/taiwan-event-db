@@ -37,7 +37,8 @@ Access 表單管理後台 (db/後台.accdb，見 docs/access-form-guide.md)  ⇄
 - **開賣時間**（`EventSaleStartDate`）：熱門演唱會常常一開賣就賣完，所以除了活動日期，也記錄售票平台開放購票的時間。
   OPENTIX 的活動取自活動頁的結構化資料（約 760 筆），商家上架時可以自己填；找活動頁有「即將開賣」區塊，活動狀態可選「即將開始／開賣」，
   收藏的活動快開賣時，「我的收藏」會提醒。
-- **退回理由**（`EventRejectReason`）：管理員退回時一定要勾選理由（可加補充說明），商家在後台看得到；商家修改送審後清空。
+- **退回理由**（`EventRejectReason`）：管理員退回時一定要勾選理由（可加補充說明），商家在後台看得到；商家修改送審後清空。違規下架也要選理由，商家看得到，並和「已結束」分開顯示。
+- **審核中不能修改**：待審核的活動不能改，要先「撤回修改」（內容會放回上架表單）再重新送出，管理員不會通過沒看過的內容。
 - **重複上架提醒**：待審核的活動會和日期重疊的已上架、待審核活動比對名稱相似度（去掉空白、標點後比相鄰兩字）、
   場館與縣市，像的話在審核清單顯示「很可能重複／可能重複」並列出是哪幾場；這時「通過並上架」要按兩次，
   按「退回」會預先勾「重複上架」。商家按「送出審核」前也會先比對一次（只列已上架和自己的活動），可以回去修改或仍要送出。候選活動用 `sql/admin/similar_events.sql` 撈，相似度在 `api/similar.py` 計算（Access SQL 沒有模糊比對）。
@@ -127,8 +128,8 @@ $env:EVENT_DB_PATH = "C:\完整路徑\活動資料庫.accdb"
 ### 自動測試
 
 ```powershell
-.venv\Scripts\python tests\api_roles.py              # API：三種角色權限、上架 → 審核（含退回理由）→ 收藏 → 下架、開賣時間、重複提醒（143 項）
-.venv\Scripts\python tests\e2e_web.py                # 網頁：用 Edge 實際操作（166 項，含商家上架、示範帳號一鍵登入、退回彈窗、重複提醒、即將開賣）
+.venv\Scripts\python tests\api_roles.py              # API：三種角色權限、上架 → 審核（含退回理由）→ 收藏 → 下架、開賣時間、重複提醒（148 項）
+.venv\Scripts\python tests\e2e_web.py                # 網頁：用 Edge 實際操作（170 項，含商家上架、示範帳號一鍵登入、退回彈窗、重複提醒、即將開賣）
 .venv\Scripts\python db\build_admin_frontend.py      # 產生 Access 管理後台
 .venv\Scripts\python tests\verify_access_frontend.py # Access 後台（18 項）
 ```

@@ -376,12 +376,16 @@ def run():
     api("POST", f"/api/admin/events/{event_id}/status", {"status": "上架中", "reason": "不該存進去"}, token=admin)
     status, detail = api("GET", f"/api/events/{event_id}", token=admin)
     check("不是退回時不記理由", detail["EventRejectReason"] is None)
-    status, _ = api("POST", f"/api/admin/events/{event_id}/status", {"status": "已下架"}, token=admin)
+    check("違規下架一定要有理由", api("POST", f"/api/admin/events/{event_id}/status", {"status": "已下架"}, token=admin)[0] == 400)
+    status, _ = api("POST", f"/api/admin/events/{event_id}/status", {"status": "已下架", "reason": "重複上架"}, token=admin)
+    mine = {e["EventID"]: e for e in api("GET", "/api/merchant/events", token=merchant)[1]}
+    check("商家看得到違規下架的理由", mine[event_id]["EventRejectReason"] == "重複上架")
     status_put, data_put = api("PUT", f"/api/merchant/events/{event_id}", event, token=merchant)
     check("已下架的活動不能修改", status_put == 400 and "已下架" in data_put["detail"])
     check("違規下架 → 已下架", status == 200 and search(keyword=title)["total"] == 0)
     status, _ = api("POST", f"/api/admin/events/{event_id}/status", {"status": "上架中"}, token=admin)
     check("重新上架 → 上架中", status == 200 and search(keyword=title)["total"] == 1)
+    check("重新上架後清掉下架理由", api("GET", f"/api/events/{event_id}", token=admin)[1]["EventRejectReason"] is None)
     status, data = api("GET", "/api/admin/events?keyword=" + urllib.parse.quote("已結束的舊展覽"), token=admin)
     ended = data["items"][0]["EventID"]
     status, data = api("POST", f"/api/admin/events/{ended}/status", {"status": "上架中"}, token=admin)
@@ -394,6 +398,10 @@ def run():
     check("上架中 → 已下架", remove(event_id)[1].get("result") == "offline" and search(keyword=title)["total"] == 0)
     check("已下架不能再撤一次", remove(event_id)[0] == 400)
     new = api("POST", "/api/merchant/events", {**event, "title": title + "（撤回）"}, token=merchant)[1]["event_id"]
+    status, data = api("PUT", f"/api/merchant/events/{new}", {**event, "title": "偷換的標題"}, token=merchant)
+    check("待審核不能修改", status == 400 and "撤回" in data["detail"]
+          and api("GET", f"/api/events/{new}", token=merchant)[1]["EventTitle"] == title + "（撤回）")
+    check("畫面狀態過期時不會誤撤", api("DELETE", f"/api/merchant/events/{new}?expect=" + urllib.parse.quote("上架中"), token=merchant)[0] == 409)
     check("待審核、沒人收藏 → 刪除", remove(new)[1].get("result") == "deleted"
           and api("GET", f"/api/events/{new}", token=merchant)[0] == 404)
     api("POST", f"/api/admin/events/{event_id}/status", {"status": "上架中"}, token=admin)
