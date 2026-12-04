@@ -62,6 +62,8 @@ def search_events(
     sale 還沒開賣的依開賣時間排前面，其他排後面。
     回傳 {total 總筆數, page, page_size, items 這一頁的活動}。
     """
+    if date_from and date_to and date_from > date_to:
+        raise HTTPException(400, "開始日期不能晚於結束日期")
     sql, _ = db.load_sql("search_events")
     conditions, params = [], []
 
@@ -98,9 +100,9 @@ def search_events(
             " AND (d2.DiscountEndDate IS NULL OR d2.DiscountEndDate >= Date()))"
         )
         params.extend(discount_type_id)
-    if keyword:
+    for word in (keyword or "").split()[:10]:  # 空格分開的每個詞都要出現在名稱或場館
         conditions.append("(e.EventTitle LIKE ? OR v.VenueName LIKE ?)")
-        params += [f"%{keyword}%", f"%{keyword}%"]
+        params += [f"%{word}%", f"%{word}%"]
     if free_only:
         conditions.append("e.EventOriginalPrice = 0")
     if phase == "ongoing":

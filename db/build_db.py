@@ -225,7 +225,7 @@ QUERY_NAMES = {
     "insert_user": "新增_使用者", "update_user_name": "修改_使用者名稱", "insert_save": "新增_收藏", "delete_save": "刪除_收藏",
     "insert_venue": "新增_場館", "insert_discount": "新增_優惠",
     "merchant/list_my_events": "商家_我的活動", "merchant/insert_event": "商家_上架活動",
-    "merchant/update_event": "商家_修改活動", "merchant/delete_event_discounts": "商家_清除活動優惠",
+    "merchant/update_event": "商家_修改活動", "merchant/update_show_times": "商家_修改場次", "merchant/delete_event_discounts": "商家_清除活動優惠",
     "merchant/my_stats_by_status": "統計_我的活動成效",
     "merchant/venue_events_overlap": "商家_同場館同期間活動",
     "admin/list_events": "管理_所有活動", "admin/pending_events": "管理_待審核活動",
@@ -244,7 +244,7 @@ PARAM_PROMPTS = {
     "end_date": "結束日期", "price": "價格", "url": "網址", "data_source": "資料來源", "description": "說明",
     "venue_id": "場館編號", "city_id": "縣市編號", "address": "地址", "discount_type_id": "優惠類型編號",
     "discount_id": "優惠編號", "organizer_id": "上架商家編號", "status": "審核狀態（待審核、上架中、已退回、已下架）",
-    "reason": "退回理由（不是退回請留空）", "sale_start": "開賣時間（yyyy/mm/dd hh:nn，沒有請留空）",
+    "show_times": "場次時間（開始|結束;開始|結束）", "reason": "退回理由（不是退回請留空）", "sale_start": "開賣時間（yyyy/mm/dd hh:nn，沒有請留空）",
 }
 
 

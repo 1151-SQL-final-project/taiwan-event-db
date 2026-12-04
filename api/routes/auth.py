@@ -26,6 +26,8 @@ class LoginBody(BaseModel):
 def register(body: RegisterBody):
     if body.role not in (USER, MERCHANT):  # 管理員不開放註冊
         raise HTTPException(400, "身分只能選「使用者」或「商家」")
+    if not body.name.strip():
+        raise HTTPException(400, "名稱不能空白")
     email = body.email.strip().lower()
     with db.connect() as conn:
         if db.run(conn, "user_by_email", email=email):
