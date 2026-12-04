@@ -188,7 +188,9 @@ async function fetchPage(page) {
     renderResults();
   } catch (err) {
     if (requestId !== search.requestId || !document.getElementById("results")) return;
-    document.getElementById("results").innerHTML = `<div class="card empty">${esc(err.message)}</div>`;
+    document.getElementById("result-count").textContent = "無法搜尋";
+    more.hidden = true;
+    document.getElementById("results").innerHTML = `<div class="card empty" style="grid-column: 1 / -1">${esc(err.message)}</div>`;
   } finally {
     if (requestId === search.requestId) more.disabled = false;
   }

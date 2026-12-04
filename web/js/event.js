@@ -9,6 +9,7 @@ async function viewEvent(id) {
   const here = routeNow();
   const e = await api(`/api/events/${id}`);
   if (routeNow() !== here) return;
+  setTitle(e.EventTitle);
   const valid = e.Discounts.filter((d) => d.IsValidNow);
   const best = valid.length ? Math.min(...valid.map((d) => d.DiscountPrice)) : null;
   const p = priceView(e.EventOriginalPrice, best, e.EventURL);
@@ -21,7 +22,7 @@ async function viewEvent(id) {
 
   app.innerHTML = `
     <a class="back btn-text" href="${back[0]}">${back[1]}</a>
-    ${e.EventStatus !== "上架中" ? `<div class="notice">這場活動目前是 ${statusTag(e.EventStatus)}，還沒有公開。</div>` : ""}
+    ${e.EventStatus !== "上架中" ? `<div class="notice">這場活動${statusNotice(e)}</div>` : ""}
     <div class="detail">
       <div class="detail-main">
         <section class="card detail-head">
@@ -54,7 +55,8 @@ async function viewEvent(id) {
               <div class="small">${saleCountdown(e.EventSaleStartDate)}${canSave ? "，收藏後會在「我的收藏」提醒你" : ""}</div>`
               : `<span class="small">已開賣（${esc(fmtTime(e.EventSaleStartDate))} 起）</span>`}</div>` : ""}
           ${canSave && e.EventStatus === "上架中" ? `<button class="btn ${saved ? "btn-saved" : "btn-primary"}" id="save-btn">${saved ? "✓ 已收藏" : "☆ 收藏活動"}</button>` : ""}
-          ${isOwner ? `<a class="btn btn-primary" href="#/merchant/edit/${e.EventID}">修改活動</a>` : ""}
+          ${isOwner ? (e.EventStatus === "已下架" ? `<a class="btn btn-primary" href="#/merchant/copy/${e.EventID}">複製成新活動</a>`
+            : `<a class="btn btn-primary" href="#/merchant/edit/${e.EventID}">修改活動</a>`) : ""}
           ${e.EventURL ? `<a class="btn" href="${esc(e.EventURL)}" target="_blank" rel="noopener">活動官網 ↗</a>` : ""}
         </section>
         <section class="card panel">
@@ -81,6 +83,12 @@ async function viewEvent(id) {
   });
   document.getElementById("save-btn")?.addEventListener("click", () => toggleSave(e.EventID));
   window.scrollTo(0, 0);
+}
+
+// 沒有公開的活動上方的說明：待審核、已退回是還沒公開；已下架分成「已結束」和「被下架」
+function statusNotice(e) {
+  if (e.EventStatus !== "已下架") return `目前是 ${statusTag(e.EventStatus)}，還沒有公開。`;
+  return isEnded(e.EventEndDate) ? `${statusTag("已結束")}，已經自動下架。` : `${statusTag("已下架")}，使用者看不到。`;
 }
 
 // 場次時間：EventShowTimes 是「開始|結束;開始|結束」。優先列還沒結束的場次

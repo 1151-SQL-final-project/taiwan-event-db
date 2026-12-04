@@ -75,6 +75,16 @@ h2 { font-size: 1.15rem; }
 .nav a:hover { background: var(--surface-2); }
 .nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
 
+/* 手機：選單收在按鈕裡，不會折成兩行 */
+.menu-btn { display: none; margin-left: auto; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface); cursor: pointer; }
+@media (max-width: 640px) {
+  .menu-btn { display: block; }
+  .nav { display: none; width: 100%; margin: 0; flex-direction: column; }
+  .nav.open { display: flex; }
+  .nav a { padding: 10px 12px; }
+}
+
 /* ---------- 通用元件 ---------- */
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
 .panel { padding: 18px 20px; }
@@ -432,7 +442,12 @@ textarea.input { resize: vertical; font: inherit; }
   grid-template-columns: 1.1fr .8fr 2fr 1.2fr 1.2fr auto; }
 .discount-row .field.wide { grid-column: auto; }
 @media (max-width: 860px) { .discount-row { grid-template-columns: 1fr 1fr; } .discount-row .field.wide { grid-column: 1 / -1; } }
-#add-discount { margin-top: 10px; }
+#add-discount, #add-session { margin-top: 10px; }
+.session-row { display: grid; gap: 10px; align-items: end; padding: 12px 0; border-top: 1px solid var(--line); grid-template-columns: 1fr 1fr auto; }
+@media (max-width: 560px) { .session-row { grid-template-columns: minmax(0, 1fr); } }
+.req { color: var(--deal); font-weight: 700; }
+.draft-note { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.desc-count { align-self: flex-end; }
 .save-title { font-weight: 600; color: var(--text-3); }
 
 /* ---------- 其他 ---------- */

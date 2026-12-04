@@ -53,6 +53,27 @@ function toast(message) {
   toast.timer = setTimeout(() => (el.hidden = true), 2600);
 }
 
+// 確認彈窗：回傳 true（確定）或 false（取消、按 Esc）
+function askConfirm(title, text, okText = "確定") {
+  const dialog = document.createElement("dialog");
+  dialog.className = "card dialog";
+  dialog.setAttribute("aria-labelledby", "confirm-title");
+  dialog.innerHTML = `<h2 id="confirm-title">${esc(title)}</h2><p>${esc(text)}</p>
+    <div class="filter-actions"><button type="button" class="btn-text" id="confirm-cancel">取消</button>
+      <button type="button" class="btn btn-primary" id="confirm-ok">${esc(okText)}</button></div>`;
+  document.body.append(dialog);
+  return new Promise((resolve) => {
+    const close = (value) => { dialog.close(); dialog.remove(); resolve(value); };
+    dialog.querySelector("#confirm-cancel").addEventListener("click", () => close(false));
+    dialog.querySelector("#confirm-ok").addEventListener("click", () => close(true));
+    dialog.addEventListener("cancel", (ev) => { ev.preventDefault(); close(false); });
+    dialog.showModal();
+  });
+}
+
+// 已經結束的活動（結束日在今天以前）
+const isEnded = (endIso) => endIso.slice(0, 10) < ymd(new Date());
+
 // ---------- 登入狀態與 API ----------
 
 const store = {

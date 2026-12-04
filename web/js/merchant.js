@@ -91,7 +91,7 @@ async function viewMerchant() {
 function merchantCard(e) {
   const p = priceView(e.EventOriginalPrice, e.BestDiscountPrice, e.EventURL);
   return `<article class="card event-card m-card m-item ${e.EventStatus === "已退回" ? "m-card-rejected" : ""}" data-event-status="${esc(e.EventStatus)}">
-    <a class="m-thumb" href="#/event/${e.EventID}" tabindex="-1" aria-hidden="true">${eventThumb(e)}${statusTag(e.EventStatus)}</a>
+    <a class="m-thumb" href="#/event/${e.EventID}" tabindex="-1" aria-hidden="true">${eventThumb(e)}${statusTag(e.EventStatus === "已下架" && isEnded(e.EventEndDate) ? "已結束" : e.EventStatus)}</a>
     <div class="event-body">
       <div><span class="tag">${esc(e.CategoryName)}</span> ${p.tag ?? ""} ${saleTag(e.EventSaleStartDate)}
         ${e.EarlyBirdEnd ? `<span class="tag tag-deal">早鳥 ${esc(fmtDay(e.EarlyBirdEnd))} 截止</span>` : ""}</div>
@@ -104,7 +104,8 @@ function merchantCard(e) {
       <div class="price-row">
         <span class="price ${p.muted ? "muted" : ""}">${esc(p.main)}</span>
         ${p.old ? `<span class="price-old">${esc(p.old)}</span>` : ""}
-        ${e.EventStatus === "已下架" ? "" : `<a class="btn m-edit" href="#/merchant/edit/${e.EventID}">修改</a>`}
+        ${e.EventStatus === "已下架" ? `<a class="btn m-edit" href="#/merchant/copy/${e.EventID}">複製成新活動</a>`
+          : `<a class="btn m-edit" href="#/merchant/edit/${e.EventID}">修改</a>`}
       </div>
     </div>
   </article>`;
@@ -112,24 +113,44 @@ function merchantCard(e) {
 
 function discountRow(opts, d = {}) {
   return `<div class="discount-row" data-discount>
-    <label class="field"><span>優惠類型</span><select class="input" name="d_type">${opts.discount_types.map((t) =>
-      `<option value="${t.DiscountTypeID}" ${t.DiscountTypeID === d.DiscountType_FK ? "selected" : ""}>${esc(t.DiscountTypeName)}</option>`).join("")}</select></label>
-    <label class="field"><span>優惠價</span><input class="input" name="d_price" type="number" min="0" required value="${d.DiscountPrice ?? ""}"></label>
-    <label class="field wide"><span>說明</span><input class="input" name="d_desc" maxlength="100" placeholder="例如：憑學生證購票" value="${esc(d.DiscountDescription ?? "")}"></label>
-    <label class="field"><span>開始日期（可空白）</span><input class="input" name="d_start" type="date" value="${isoDay(d.DiscountStartDate)}"></label>
+    <label class="field"><span>優惠類型 <b class="req" aria-hidden="true">*</b></span><select class="input" name="d_type">${opts.discount_types.map((t) =>
+      `<option value="${t.DiscountTypeID}" ${t.DiscountTypeID === Number(d.DiscountType_FK) ? "selected" : ""}>${esc(t.DiscountTypeName)}</option>`).join("")}</select></label>
+    <label class="field"><span>優惠價 <b class="req" aria-hidden="true">*</b></span><input class="input" name="d_price" type="number" min="0" max="10000000" required value="${d.DiscountPrice ?? ""}"></label>
+    <label class="field wide"><span>說明（選填）</span><input class="input" name="d_desc" maxlength="100" placeholder="例如：憑學生證購票" value="${esc(d.DiscountDescription ?? "")}"></label>
+    <label class="field"><span>開始日期（選填）</span><input class="input" name="d_start" type="date" value="${isoDay(d.DiscountStartDate)}"></label>
     <label class="field"><span>截止日期（早鳥必填）</span><input class="input" name="d_end" type="date" value="${isoDay(d.DiscountEndDate)}"></label>
     <button type="button" class="btn-text" data-remove aria-label="刪除這筆優惠">刪除</button>
   </div>`;
 }
 
+function sessionRow([start, end] = []) {
+  return `<div class="session-row" data-session>
+    <label class="field"><span>開始時間 <b class="req" aria-hidden="true">*</b></span><input class="input" name="s_start" type="datetime-local" required value="${esc((start ?? "").slice(0, 16))}"></label>
+    <label class="field"><span>結束時間（選填）</span><input class="input" name="s_end" type="datetime-local" value="${esc(end && end !== start ? end.slice(0, 16) : "")}"></label>
+    <button type="button" class="btn-text" data-remove-session aria-label="刪除這個場次">刪除</button>
+  </div>`;
+}
+
+const DESCRIPTION_MAX = 5000; // 和 api/routes/merchant.py 相同
+
 // id：修改這場活動；沒有 id 是上架新活動，可以從自己過去的活動帶入日期以外的資料
-async function viewEventForm(id) {
+// copyId：從已下架的活動「複製成新活動」進來，自動帶入那一場
+async function viewEventForm(id, copyId = null) {
   const here = routeNow();
   if (!requireRole("商家", here)) return;
   app.innerHTML = '<div class="skeleton" style="min-height: 320px"></div>';
   const [opts, venues, e, mine] = await Promise.all([getOptions(), api("/api/venues"),
     id ? api(`/api/events/${id}`) : null, id ? [] : api("/api/merchant/events").catch(() => [])]);
   if (routeNow() !== here) return;
+  // 只能改自己的、還沒下架的活動（後端也會擋，這裡先說明，不要讓人填完才發現）
+  if (id && (e.EventOrganizer_FK !== me.UserID || e.EventStatus === "已下架")) {
+    const own = e.EventOrganizer_FK === me.UserID;
+    app.innerHTML = `<div class="card empty"><h2>這場活動不能修改</h2>
+      <p>${own ? "已下架的活動不能修改，可以複製成新活動再送審。" : "這不是你上架的活動。"}</p>
+      <a class="btn" href="#/merchant">回商家後台</a>
+      ${own ? `<a class="btn btn-primary" href="#/merchant/copy/${e.EventID}">複製成新活動</a>` : ""}</div>`;
+    return;
+  }
   const venueOptions = (list, selected) => list.map((v) =>
     `<option value="${v.VenueID}" ${v.VenueID === selected ? "selected" : ""}>${esc(v.CityName)}・${esc(v.VenueName)}</option>`).join("");
   app.innerHTML = `
@@ -147,16 +168,18 @@ async function viewEventForm(id) {
       </div>` : ""}
     </div>
     ${id && e?.EventStatus === "已退回" ? `<div class="reject-note"><b>退回理由</b>：${esc(e.EventRejectReason || "未註明理由")}</div>` : ""}
+    <div id="draft-note"></div>
+    <p class="muted small"><b class="req">*</b> 必填</p>
     <form class="card panel form" id="event-form">
-      <label class="field"><span>活動名稱</span><input class="input" name="title" required maxlength="100" value="${esc(e?.EventTitle ?? "")}"></label>
+      <label class="field"><span>活動名稱 <b class="req" aria-hidden="true">*</b></span><input class="input" name="title" required maxlength="100" value="${esc(e?.EventTitle ?? "")}"></label>
       <div class="form-grid">
-        <label class="field"><span>類別</span><select class="input" name="category_id" required>${categoryOptions(opts, e?.EventCategory_FK)}</select></label>
-        <label class="field"><span>場館</span><select class="input" name="venue_id" id="venue-select" required>
+        <label class="field"><span>類別 <b class="req" aria-hidden="true">*</b></span><select class="input" name="category_id" required><option value="">請選擇類別</option>${categoryOptions(opts, e?.EventCategory_FK)}</select></label>
+        <label class="field"><span>場館 <b class="req" aria-hidden="true">*</b></span><select class="input" name="venue_id" id="venue-select" required>
           <option value="">請選擇場館</option>${venueOptions(venues, e?.EventVenue_FK)}</select></label>
-        <label class="field"><span>開始日期</span><input class="input" type="date" name="start_date" required value="${isoDay(e?.EventStartDate)}"></label>
-        <label class="field"><span>結束日期</span><input class="input" type="date" name="end_date" required value="${isoDay(e?.EventEndDate)}"></label>
-        <label class="field"><span>全票價格（免費填 0，未公布留空）</span><input class="input" type="number" min="0" name="price" value="${e?.EventOriginalPrice ?? ""}"></label>
-        <label class="field"><span>活動網址</span><input class="input" type="url" name="url" maxlength="255" placeholder="https://" value="${esc(e?.EventURL ?? "")}"></label>
+        <label class="field"><span>開始日期 <b class="req" aria-hidden="true">*</b></span><input class="input" type="date" name="start_date" required value="${isoDay(e?.EventStartDate)}"></label>
+        <label class="field"><span>結束日期 <b class="req" aria-hidden="true">*</b></span><input class="input" type="date" name="end_date" required value="${isoDay(e?.EventEndDate)}"></label>
+        <label class="field"><span>全票價格（選填：免費填 0，未公布留空）</span><input class="input" type="number" min="0" max="10000000" name="price" value="${e?.EventOriginalPrice ?? ""}"></label>
+        <label class="field"><span>活動網址（選填）</span><input class="input" type="url" name="url" maxlength="255" placeholder="https://" value="${esc(e?.EventURL ?? "")}"></label>
         <label class="field"><span>開賣時間（選填）</span><input class="input" type="datetime-local" name="sale_start" value="${e?.EventSaleStartDate ? e.EventSaleStartDate.slice(0, 16) : ""}"></label>
       </div>
       <div id="venue-overlap" class="venue-overlap" aria-live="polite" hidden></div>
@@ -183,9 +206,16 @@ async function viewEventForm(id) {
         </div>
         <input type="hidden" name="image_url" value="${esc(e?.EventImageURL ?? "")}">
       </div>
-      <label class="field"><span>活動說明</span><textarea class="input" name="description" rows="5">${esc(e?.EventDescription ?? "")}</textarea></label>
+      <label class="field"><span>活動說明（選填）</span><textarea class="input" name="description" rows="5" maxlength="${DESCRIPTION_MAX}">${esc(e?.EventDescription ?? "")}</textarea>
+        <span class="desc-count" id="desc-count"></span></label>
       <div>
-        <h2>優惠</h2>
+        <h2>場次（選填）</h2>
+        <p class="muted small">有固定演出時間才需要填，要在活動日期內。</p>
+        <div id="sessions">${(e?.EventShowTimes || "").split(";").filter(Boolean).map((s) => sessionRow(s.split("|"))).join("")}</div>
+        <button type="button" class="btn" id="add-session">＋ 新增場次</button>
+      </div>
+      <div>
+        <h2>優惠（選填）</h2>
         <p class="muted small">早鳥優惠要填截止日期。</p>
         <div id="discounts">${(e?.Discounts ?? []).map((d) => discountRow(opts, d)).join("")}</div>
         <button type="button" class="btn" id="add-discount">＋ 新增一筆優惠</button>
@@ -200,6 +230,58 @@ async function viewEventForm(id) {
   const box = document.getElementById("discounts");
   document.getElementById("add-discount").addEventListener("click", () => box.insertAdjacentHTML("beforeend", discountRow(opts)));
   box.addEventListener("click", (ev) => ev.target.closest("[data-remove]")?.closest("[data-discount]").remove());
+
+  const sessionBox = document.getElementById("sessions");
+  document.getElementById("add-session").addEventListener("click", () => sessionBox.insertAdjacentHTML("beforeend", sessionRow()));
+  sessionBox.addEventListener("click", (ev) => ev.target.closest("[data-remove-session]")?.closest("[data-session]").remove());
+
+  // 結束日期不能選得比開始日期（或今天）早；活動說明顯示字數
+  const syncForm = () => {
+    const { start_date, end_date, description } = form.elements;
+    const today = ymd(new Date());
+    end_date.min = start_date.value > today ? start_date.value : today;
+    document.getElementById("desc-count").textContent = `${description.value.length.toLocaleString("zh-TW")} / ${DESCRIPTION_MAX.toLocaleString("zh-TW")} 字`;
+  };
+  form.addEventListener("input", syncForm);
+  form.addEventListener("change", syncForm);
+
+  // 草稿：每次修改就存在這台電腦的瀏覽器（依帳號、活動分開），離開再回來自動還原；送出成功或捨棄後刪掉
+  const draftKey = `draft:${me.UserID}:${id || "new"}`;
+  const draft = store.get(draftKey); // 先讀出來，下面準備表單時會重寫
+  const FIELDS = ["title", "category_id", "venue_id", "start_date", "end_date", "price", "url", "sale_start", "image_url", "description"];
+  const readForm = () => ({
+    fields: Object.fromEntries(FIELDS.map((n) => [n, form.elements[n].value])),
+    discounts: [...box.querySelectorAll("[data-discount]")].map((row) => {
+      const v = (name) => row.querySelector(`[name=${name}]`).value;
+      return { DiscountType_FK: v("d_type"), DiscountPrice: v("d_price"), DiscountDescription: v("d_desc"),
+        DiscountStartDate: v("d_start"), DiscountEndDate: v("d_end") };
+    }),
+    sessions: [...sessionBox.querySelectorAll("[data-session]")].map((row) =>
+      [row.querySelector("[name=s_start]").value, row.querySelector("[name=s_end]").value]),
+  });
+  const writeForm = (d) => {
+    FIELDS.forEach((n) => { if (n !== "image_url") form.elements[n].value = d.fields[n] ?? ""; });
+    setImage(d.fields.image_url);
+    box.innerHTML = d.discounts.map((x) => discountRow(opts, x)).join("");
+    sessionBox.innerHTML = d.sessions.map((x) => sessionRow(x)).join("");
+    syncForm();
+    showOverlap();
+  };
+  const initial = JSON.stringify(readForm());
+  const isDirty = () => JSON.stringify(readForm()) !== initial;
+  let submitted = false;
+  const saveDraft = () => {
+    if (submitted) return;
+    const now = JSON.stringify(readForm());
+    store.set(draftKey, now === initial ? null : now);
+  };
+  form.addEventListener("input", saveDraft);
+  form.addEventListener("change", saveDraft);
+  // 按鈕（新增、刪除優惠或場次，移除圖片）也會改到內容，等畫面更新完再存
+  form.addEventListener("click", () => setTimeout(() => { if (form.isConnected) saveDraft(); }));
+  window.addEventListener("hashchange", () => {
+    if (!submitted && store.get(draftKey)) toast("還沒送出，內容已存成草稿");
+  }, { once: true });
 
   // 選好場館和日期後，列出同場館、日期重疊的已上架活動，安排日期時避開撞期
   const overlap = document.getElementById("venue-overlap");
@@ -230,6 +312,7 @@ async function viewEventForm(id) {
     form.elements.image_url.value = url || "";
     link.value = url && !url.startsWith("uploads/") ? url : "";
     document.getElementById("image-remove").hidden = !url;
+    if (form.isConnected) saveDraft();
     preview.classList.remove("is-error");
     preview.innerHTML = url ? `<img src="${esc(url)}" alt="活動圖片預覽" referrerpolicy="no-referrer">`
       : '<span class="muted small">還沒有圖片</span>';
@@ -250,6 +333,7 @@ async function viewEventForm(id) {
     }
   };
   setImage(form.elements.image_url.value);
+  syncForm();
   document.getElementById("image-file").addEventListener("change", (ev) => { upload(ev.target.files[0]); ev.target.value = ""; });
   link.addEventListener("change", () => setImage(link.value.trim()));
   document.getElementById("image-remove").addEventListener("click", () => setImage(""));
@@ -258,31 +342,64 @@ async function viewEventForm(id) {
   preview.addEventListener("drop", (ev) => { ev.preventDefault(); preview.classList.remove("is-drop"); upload(ev.dataTransfer.files[0]); });
 
   // 從過去的活動帶入：名稱、類別、場館、票價、網址、圖片、說明、優惠都填好；日期、開賣時間、優惠期間留給商家重填
-  document.getElementById("copy-from")?.addEventListener("change", async (ev) => {
-    if (!ev.target.value) return;
+  const copyFrom = async (sourceId) => {
     try {
-      const src = await api(`/api/events/${ev.target.value}`);
+      if (isDirty() && !(await askConfirm("要蓋掉目前的內容嗎？", "帶入過去活動會換掉你已經填的資料。", "帶入並蓋掉"))) {
+        document.getElementById("copy-from").selectedIndex = 0;
+        return;
+      }
+      const src = await api(`/api/events/${sourceId}`);
+      if (!form.isConnected) return;
+      form.reset();
+      sessionBox.innerHTML = "";
       const set = (name, value) => (form.elements[name].value = value ?? "");
       set("title", src.EventTitle); set("category_id", src.EventCategory_FK); set("venue_id", src.EventVenue_FK);
       set("price", src.EventOriginalPrice); set("url", src.EventURL); set("description", src.EventDescription);
       setImage(src.EventImageURL);
       box.innerHTML = src.Discounts.map((d) => discountRow(opts, { ...d, DiscountStartDate: null, DiscountEndDate: null })).join("");
+      syncForm();
       showOverlap();
+      saveDraft();
       toast(`已帶入「${src.EventTitle}」的資料，請填上日期`);
       form.elements.start_date.focus();
     } catch (err) { toast(err.message); }
-  });
-  // 清除全部：表單回到空白（帶入的資料、優惠、提醒都清掉）
-  document.getElementById("clear-form")?.addEventListener("click", () => {
+  };
+  document.getElementById("copy-from")?.addEventListener("change", (ev) => ev.target.value && copyFrom(ev.target.value));
+  // 清除全部：表單回到空白（帶入的資料、優惠、提醒、草稿都清掉）
+  const clearForm = () => {
     form.reset();
     setImage("");
     box.innerHTML = "";
+    sessionBox.innerHTML = "";
+    document.getElementById("draft-note").innerHTML = "";
     document.getElementById("copy-from").selectedIndex = 0;
     ["venue-overlap", "similar-warn"].forEach((boxId) => (document.getElementById(boxId).hidden = true));
     document.getElementById("form-error").textContent = "";
     delete form.dataset.similarChecked;
+    syncForm();
+    saveDraft();
     form.elements.title.focus();
+  };
+  document.getElementById("clear-form")?.addEventListener("click", async () => {
+    if (isDirty() && !(await askConfirm("要清除全部內容嗎？", "清除後不能復原。", "清除"))) return;
+    clearForm();
   });
+
+  // 還原草稿
+  if (draft) {
+    try {
+      writeForm(JSON.parse(draft));
+      document.getElementById("draft-note").innerHTML = `<div class="notice draft-note">已還原上次沒送出的草稿。
+        <button type="button" class="btn-text" id="draft-drop">捨棄草稿</button></div>`;
+      document.getElementById("draft-drop").addEventListener("click", async () => {
+        if (!(await askConfirm("要捨棄草稿嗎？", "捨棄後不能復原。", "捨棄"))) return;
+        writeForm(JSON.parse(initial));
+        store.set(draftKey, null);
+        document.getElementById("draft-note").innerHTML = "";
+      });
+    } catch { store.set(draftKey, null); }
+  }
+  if (copyId) copyFrom(copyId);
 
   document.getElementById("v-add").addEventListener("click", async () => {
     const name = document.getElementById("v-name").value.trim();
@@ -309,7 +426,13 @@ async function viewEventForm(id) {
         return { discount_type_id: Number(v("d_type")), price: Number(v("d_price")), description: v("d_desc") || null,
                  start_date: v("d_start") || null, end_date: v("d_end") || null };
       }),
+      sessions: [...sessionBox.querySelectorAll("[data-session]")].map((row) => ({
+        start: row.querySelector("[name=s_start]").value, end: row.querySelector("[name=s_end]").value || null })),
     };
+    // 太遠的日期可能是打錯年份，先請商家確認
+    const limit = new Date();
+    limit.setFullYear(limit.getFullYear() + 2);
+    if (body.end_date > ymd(limit) && !(await askConfirm("日期正確嗎？", `活動結束日期是 ${body.end_date}，超過兩年後。`, "日期正確，繼續"))) return;
     const button = form.querySelector("button.btn-primary");
     button.disabled = true;
     try {
@@ -322,6 +445,8 @@ async function viewEventForm(id) {
         if (similar.length) { showSimilarWarning(form, similar, key); return; }
       }
       await api(id ? `/api/merchant/events/${id}` : "/api/merchant/events", { method: id ? "PUT" : "POST", body: JSON.stringify(body) });
+      submitted = true;
+      store.set(draftKey, null);
       toast(id ? "已儲存，等待管理員重新審核" : "已送出，等待管理員審核");
       merchant.status = "待審核";
       location.hash = "#/merchant";
