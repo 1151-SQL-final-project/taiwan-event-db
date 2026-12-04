@@ -263,13 +263,17 @@ def merchant_create_event(body: EventBody, user: dict = Depends(require_role(MER
 
 
 @router.delete("/api/merchant/events/{event_id}")
-def merchant_remove_event(event_id: int = Path(ge=1, le=MAX_ID), user: dict = Depends(require_role(MERCHANT))):
-    """商家撤掉自己的活動：上架中 → 已下架；待審核、已退回沒人收藏就刪除，有人收藏改成已下架（收藏紀錄留著）。"""
+def merchant_remove_event(event_id: int = Path(ge=1, le=MAX_ID), expect: str | None = None,
+                          user: dict = Depends(require_role(MERCHANT))):
+    """商家撤掉自己的活動：上架中 → 已下架；待審核、已退回沒人收藏就刪除，有人收藏改成已下架（收藏紀錄留著）。
+    expect：商家畫面上看到的狀態；已經變了（例如剛好被通過）就不動作。"""
     with db.connect() as conn:
         mine = db.run(conn, "merchant/list_my_events", organizer_id=user["UserID"])
         event = next((e for e in mine if e["EventID"] == event_id), None)
         if event is None:
             raise HTTPException(404, "找不到這個活動，或不是你上架的活動")
+        if expect and event["EventStatus"] != expect:
+            raise HTTPException(409, f"這場活動剛剛變成「{event['EventStatus']}」，沒有{'撤回' if expect == PENDING else '變更'}")
         if event["EventStatus"] == OFFLINE:
             raise HTTPException(400, "這場活動已經下架了")
         if event["EventStatus"] != LISTED and event["SaveCount"] == 0:
@@ -282,20 +286,22 @@ def merchant_remove_event(event_id: int = Path(ge=1, le=MAX_ID), user: dict = De
 @router.put("/api/merchant/events/{event_id}")
 def merchant_update_event(body: EventBody, event_id: int = Path(ge=1, le=MAX_ID),
                           user: dict = Depends(require_role(MERCHANT))):
-    """修改自己的活動與優惠；修改後回到「待審核」，管理員重新通過才會再公開。已下架的不能修改。"""
+    """修改自己的活動與優惠；修改後回到「待審核」，管理員重新通過才會再公開。待審核（要先撤回）、已下架的不能修改。"""
     with db.connect() as conn:
         rows = db.run(conn, "event_detail", event_id=event_id)  # 先看能不能改，再檢查內容
         if not rows or rows[0]["EventOrganizer_FK"] != user["UserID"]:
             raise HTTPException(404, "找不到這個活動，或不是你上架的活動")
         if rows[0]["EventStatus"] == OFFLINE:
             raise HTTPException(400, "已下架的活動不能修改，請複製成新活動")
+        if rows[0]["EventStatus"] == PENDING:
+            raise HTTPException(400, "待審核的活動不能修改，請先撤回，改好再重新送出")
         check_event_body(body)
         check_event_refs(conn, body)
         try:
             changed = db.execute(conn, "merchant/update_event", event_id=event_id, organizer_id=user["UserID"],
                                  **event_params(body))
             if not changed:
-                raise HTTPException(404, "找不到這個活動，或不是你上架的活動")
+                raise HTTPException(409, "活動狀態剛剛改變了，請重新整理")
             save_discounts(conn, event_id, body.discounts)
             save_sessions(conn, event_id, body.sessions)
         except pyodbc.Error as exc:

@@ -58,6 +58,7 @@ async function viewEvent(id) {
               : `<span class="small">已開賣（${esc(fmtTime(e.EventSaleStartDate))} 起）</span>`}</div>` : ""}
           ${canSave && e.EventStatus === "上架中" ? `<button class="btn ${saved ? "btn-saved" : "btn-primary"}" id="save-btn">${saved ? "✓ 已收藏" : "☆ 收藏活動"}</button>` : ""}
           ${isOwner ? (e.EventStatus === "已下架" ? `<a class="btn btn-primary" href="#/merchant/copy/${e.EventID}">複製成新活動</a>`
+            : e.EventStatus === "待審核" ? '<p class="muted small">審核中不能修改；要改請到商家後台按「撤回修改」。</p>'
             : `<a class="btn btn-primary" href="#/merchant/edit/${e.EventID}">修改活動</a>`) : ""}
           ${e.EventURL ? `<a class="btn" href="${esc(e.EventURL)}" target="_blank" rel="noopener">活動官網 ↗</a>` : ""}
         </section>
@@ -90,6 +91,7 @@ async function viewEvent(id) {
 // 沒有公開的活動上方的說明：待審核、已退回是還沒公開；已下架分成「已結束」和「被下架」
 function statusNotice(e) {
   if (e.EventStatus !== "已下架") return `目前是 ${statusTag(e.EventStatus)}，還沒有公開。`;
+  if (e.EventRejectReason) return `${statusTag("違規下架")}，使用者看不到。下架理由：${esc(e.EventRejectReason)}`;
   return isEnded(e.EventEndDate) ? `${statusTag("已結束")}，已經自動下架。` : `${statusTag("已下架")}，使用者看不到。`;
 }
 

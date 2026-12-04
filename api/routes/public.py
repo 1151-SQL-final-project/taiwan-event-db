@@ -6,8 +6,8 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import Field
 
 import db
-from common import (ADMIN, CATEGORY_GROUPS, LISTED, MAX_ID, REGIONS, REJECT_REASONS, STATUSES, day_start,
-                    like_pattern, load_event, optional_user)
+from common import (ADMIN, CATEGORY_GROUPS, LISTED, MAX_ID, REGIONS, REJECT_REASONS, STATUSES, TAKEDOWN_REASONS,
+                    day_start, like_pattern, load_event, optional_user)
 
 router = APIRouter()
 
@@ -31,6 +31,7 @@ def options():
             "category_groups": CATEGORY_GROUPS,
             "statuses": STATUSES,
             "reject_reasons": REJECT_REASONS,
+            "takedown_reasons": TAKEDOWN_REASONS,
             "cities": db.run(conn, "list_cities"),
             "categories": db.run(conn, "list_categories"),
             "discount_types": db.run(conn, "list_discount_types"),

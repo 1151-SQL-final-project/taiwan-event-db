@@ -90,6 +90,9 @@ def ensure_venv():
 
 def ensure_database():
     if DB_FILE.exists():
+        # 舊的資料庫更新成目前的規則（資料保留）；失敗時網站照常可以用
+        if subprocess.run([sys.executable, str(ROOT / "db" / "upgrade_db.py")], cwd=ROOT, capture_output=True).returncode != 0:
+            print("\n！資料庫規則沒有更新（可能 Access 正開著 events.accdb）；違規下架暫時不能用，關掉 Access 再啟動一次")
         return
     import pyodbc  # 虛擬環境裡才有
     if not any("accdb" in d.lower() for d in pyodbc.drivers()):

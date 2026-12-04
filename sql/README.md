@@ -57,7 +57,7 @@
 |---|---|---|
 | `merchant/list_my_events.sql` | 我上架的所有活動（各種審核狀態，含還沒截止的早鳥截止日） | `organizer_id` |
 | `merchant/insert_event.sql` | 上架活動（INSERT，一律「待審核」） | `category_id`, `venue_id`, `title`, `start_date`, `end_date`, `price`, `url`, `organizer_id`, `description`, `sale_start`, `image_url` |
-| `merchant/update_event.sql` | 修改自己的活動（UPDATE，改回「待審核」並清掉退回理由；WHERE 同時比對商家編號） | 同上＋`event_id` |
+| `merchant/update_event.sql` | 修改自己的活動（UPDATE，改回「待審核」並清掉退回理由；WHERE 同時比對商家編號，只限上架中、已退回） | 同上＋`event_id` |
 | `merchant/update_show_times.sql` | 儲存商家填的場次時間 | `show_times`, `event_id` |
 | `merchant/delete_event_discounts.sql` | 修改時先刪掉原本的優惠（DELETE） | `event_id` |
 | `merchant/my_stats_by_status.sql` | 狀態分頁的場數與總收藏：我的活動依審核狀態分組（GROUP BY） | `organizer_id` |
@@ -71,7 +71,7 @@
 | 檔案 | 用途 |
 |---|---|
 | `list_events.sql` | 所有活動＋上架商家（審核狀態、關鍵字等條件由後端接在後面） |
-| `update_event_status.sql` | 審核與下架：通過、退回（同時記下退回理由 `reason`）、違規下架、重新上架（UPDATE；哪些狀態能改成哪些由後端檢查） |
+| `update_event_status.sql` | 審核與下架：通過、退回、違規下架（這兩個同時記下理由 `reason`）、重新上架（UPDATE；哪些狀態能改成哪些由後端檢查） |
 | `stats_events_by_status.sql` | 各審核狀態活動數（GROUP BY） |
 | `organizer_history.sql` | 審核畫面：上架者其他活動各審核狀態的場數（GROUP BY；參數 `organizer_id`、`event_id`） |
 | `similar_events.sql` | 審核時、商家送出前找可能重複的活動：日期重疊、已上架或待審核的其他活動（名稱相似度由後端 `api/similar.py` 計算） |

@@ -12,7 +12,7 @@ const ADMIN_PAGE = 30;
 // 每個狀態可以做的操作：[新狀態, 按鈕文字, 是否要再按一次確認]
 const ADMIN_ACTIONS = {
   "待審核": [["上架中", "通過並上架", false], ["已退回", "退回…", false]],
-  "上架中": [["已下架", "違規下架", true]],
+  "上架中": [["已下架", "違規下架…", false]],
   "已下架": [["上架中", "重新上架", false]],
   "已退回": [],
 };
@@ -294,10 +294,11 @@ function adminRow(e) {
       .map(([to, label, confirm]) => adminButton(e, to, label, confirm, "manage")).join("");
   return `<div class="admin-row" data-row="${e.EventID}">
     <div style="min-width: 0">
-      <a href="#/event/${e.EventID}">${esc(e.EventTitle)}</a> ${statusTag(e.EventStatus)}
+      <a href="#/event/${e.EventID}">${esc(e.EventTitle)}</a> ${statusTag(shownStatus(e))}
       <div class="muted small">${esc(e.CategoryName)}・${fmtRange(e.EventStartDate, e.EventEndDate)}${ended ? "（已結束）" : ""}・${esc(e.CityName)} ${esc(e.VenueName)}</div>
       <div class="muted small">上架：${esc(e.OrganizerName)}（${esc(e.OrganizerRole)}）・來源：${esc(e.EventDataSource)} ${saleTag(e.EventSaleStartDate)}</div>
       ${e.EventStatus === "已退回" && e.EventRejectReason ? `<div class="reject-note small">退回理由：${esc(e.EventRejectReason)}</div>` : ""}
+      ${shownStatus(e) === "違規下架" ? `<div class="reject-note small">下架理由：${esc(e.EventRejectReason)}</div>` : ""}
     </div>
     <div class="row-actions">${actions}</div>
   </div>`;
@@ -306,7 +307,7 @@ function adminRow(e) {
 async function adminAction(ev) {
   const btn = ev.target.closest("[data-to]");
   if (!btn) return;
-  // 違規下架、有相似活動時的通過要再按一次確認（不用瀏覽器的 confirm 對話框）
+  // 有相似活動時的通過要再按一次確認（不用瀏覽器的 confirm 對話框）
   if (btn.hasAttribute("data-confirm") && !btn.dataset.armed) {
     btn.dataset.armed = "1";
     btn.textContent = `確定${btn.dataset.label}？`;
@@ -319,8 +320,13 @@ async function adminAction(ev) {
   let reason = null;
   if (btn.dataset.to === "已退回") {
     const dup = admin.similar[id]?.[0];
-    reason = await askRejectReason(btn.dataset.title,
+    reason = await askReason("退回", btn.dataset.title,
       dup ? { reasons: ["重複上架"], note: `和「${dup.EventTitle}」（編號 ${dup.EventID}）重複` } : {});
+    if (!reason) return;
+  }
+  // 違規下架：也要選理由，商家在後台看得到
+  if (btn.dataset.to === "已下架") {
+    reason = await askReason("下架", btn.dataset.title);
     if (!reason) return;
   }
   btn.disabled = true;
@@ -332,7 +338,7 @@ async function adminAction(ev) {
       const i = admin.queue.findIndex((e) => e.EventID === id);
       adminQueue((admin.queue[i + 1] ?? admin.queue[i - 1])?.EventID ?? null);
     } else {
-      updateAdminRow(id, r.status);
+      updateAdminRow(id, r.status, reason);
     }
   } catch (err) {
     toast(err.message);
@@ -348,7 +354,7 @@ async function adminReload() {
 }
 
 // 下架、重新上架後只更新那一列和各狀態的場數，保留捲動位置與已載入的活動
-function updateAdminRow(id, status) {
+function updateAdminRow(id, status, reason) {
   const e = admin.items.find((x) => x.EventID === id);
   const row = document.querySelector(`[data-row="${id}"]`);
   if (!e || !row) return;
@@ -359,6 +365,7 @@ function updateAdminRow(id, status) {
   bump(e.EventStatus, -1);
   bump(status, 1);
   e.EventStatus = status;
+  e.EventRejectReason = reason;
   if (!admin.status || admin.status === status) { row.outerHTML = adminRow(e); return; }
   // 正在看某個狀態：改成別的狀態就從清單移除
   row.remove();
@@ -370,24 +377,24 @@ function updateAdminRow(id, status) {
   else if (!admin.items.length) document.getElementById("admin-list").innerHTML = '<div class="empty">沒有符合條件的活動。</div>';
 }
 
-// 退回理由彈窗：勾選一個以上的常見理由，可以再寫補充說明。回傳理由文字；按取消回傳 null
-async function askRejectReason(title, preset = {}) {
+// 退回、違規下架的理由彈窗（verb 是「退回」或「下架」）：勾選一個以上的常見理由，可以再寫補充說明。回傳理由文字；按取消回傳 null
+async function askReason(verb, title, preset = {}) {
   const opts = await getOptions();
   const dialog = document.createElement("dialog");
   dialog.className = "card dialog";
   dialog.setAttribute("aria-labelledby", "reject-title");
   dialog.innerHTML = `
     <form method="dialog" class="form" id="reject-form">
-      <h2 id="reject-title">退回活動</h2>
+      <h2 id="reject-title">${verb === "下架" ? "違規下架" : "退回活動"}</h2>
       <p class="muted small">${esc(title)}</p>
-      <fieldset class="reasons"><legend class="chip-label">退回理由（可複選）</legend>
-        ${opts.reject_reasons.map((r) => `<label class="reason"><input type="checkbox" name="reason" value="${esc(r)}" ${preset.reasons?.includes(r) ? "checked" : ""}><span>${esc(r)}</span></label>`).join("")}
+      <fieldset class="reasons"><legend class="chip-label">${verb}理由（可複選）</legend>
+        ${(verb === "下架" ? opts.takedown_reasons : opts.reject_reasons).map((r) => `<label class="reason"><input type="checkbox" name="reason" value="${esc(r)}" ${preset.reasons?.includes(r) ? "checked" : ""}><span>${esc(r)}</span></label>`).join("")}
       </fieldset>
       <label class="field"><span>補充說明（選填，例如要修改哪裡）</span><textarea class="input" name="note" rows="3" maxlength="120">${esc(preset.note ?? "")}</textarea></label>
       <p class="error" id="reject-error" role="alert"></p>
       <div class="filter-actions">
         <button type="button" class="btn-text" value="cancel" id="reject-cancel">取消</button>
-        <button class="btn btn-danger" value="ok">確定退回</button>
+        <button class="btn btn-danger" value="ok">確定${verb}</button>
       </div>
     </form>`;
   document.body.append(dialog);

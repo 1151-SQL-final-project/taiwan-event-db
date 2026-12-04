@@ -1,6 +1,7 @@
 """管理員後台：活動清單、審核面板、重複提醒、改變審核狀態（通過、退回、違規下架、重新上架）。"""
 import datetime as dt
 
+import pyodbc
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import BaseModel, Field
 
@@ -14,7 +15,7 @@ router = APIRouter()
 
 class StatusBody(BaseModel):
     status: str
-    reason: str | None = Field(default=None, max_length=255)  # 退回時必填：勾選的理由＋補充說明
+    reason: str | None = Field(default=None, max_length=255)  # 退回、違規下架時必填：勾選的理由＋補充說明
 
 
 # 管理員可以做的狀態變更：(原本的狀態, 新狀態)。被退回的活動要由商家修改後重新送審
@@ -127,12 +128,14 @@ def admin_review_event(event_id: int = Path(ge=1, le=MAX_ID), _user: dict = Depe
 @router.post("/api/admin/events/{event_id}/status")
 def admin_set_status(body: StatusBody, event_id: int = Path(ge=1, le=MAX_ID), _user: dict = Depends(require_role(ADMIN))):
     """審核（待審核 → 上架中／已退回）、違規下架（上架中 → 已下架）、重新上架（已下架 → 上架中）。
-    退回時要附上理由（reason），商家在後台看得到；其他狀態不記理由。"""
+    退回、違規下架要附上理由（reason），商家在後台看得到；其他狀態不記理由。"""
     if body.status not in STATUSES:
         raise HTTPException(400, "審核狀態不正確")
     reason = (body.reason or "").strip() or None
     if body.status == REJECTED and not reason:
         raise HTTPException(400, "請選擇退回理由")
+    if body.status == OFFLINE and not reason:
+        raise HTTPException(400, "請選擇下架理由")
     with db.connect() as conn:
         rows = db.run(conn, "event_detail", event_id=event_id)
         if not rows:
@@ -143,6 +146,11 @@ def admin_set_status(body: StatusBody, event_id: int = Path(ge=1, le=MAX_ID), _u
             raise HTTPException(400, f"「{event['EventStatus']}」的活動不能改成「{body.status}」")
         if body.status == LISTED and event["EventEndDate"].date() < dt.date.today():
             raise HTTPException(400, "這場活動已經結束，不能上架")
-        db.execute(conn, "admin/update_event_status", status=body.status,
-                   reason=reason if body.status == REJECTED else None, event_id=event_id)
+        try:
+            db.execute(conn, "admin/update_event_status", status=body.status,
+                       reason=reason if body.status in (REJECTED, OFFLINE) else None, event_id=event_id)
+        except pyodbc.Error as exc:  # 舊的資料庫還不能在已下架的活動記理由
+            if body.status != OFFLINE:
+                raise
+            raise HTTPException(400, "資料庫規則還沒更新，請關掉網站後執行 db\\upgrade_db.py") from exc
     return {"event_id": event_id, "status": body.status, "action": action}

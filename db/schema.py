@@ -127,7 +127,8 @@ TABLES = {
             ("EventDescription", DB_MEMO, None, {"caption": "活動詳細說明"}),
             # 售票平台開放購票的時間（熱門演唱會一開賣就賣完，要提早提醒）；空值 = 未提供或不用買票
             ("EventSaleStartDate", DB_DATE, None, {"caption": "開賣時間", "format": "yyyy/mm/dd hh:nn"}),
-            # 管理員退回時選的理由，商家在後台看得到；商家修改送審後清空
+            # 管理員退回或違規下架時選的理由，商家在後台看得到；商家修改送審、重新上架後清空。
+            # 已下架而且有理由 = 違規下架；沒有理由 = 活動結束自動下架，或商家自己下架
             ("EventRejectReason", DB_TEXT, 255, {"caption": "退回理由"}),
             # 活動主視覺的網址（OPENTIX og:image 或文化部 imageUrl）；空值 = 沒有，網頁改顯示類別插圖
             ("EventImageURL", DB_TEXT, 255, {"caption": "活動圖片網址"}),
@@ -137,8 +138,8 @@ TABLES = {
         # 開賣時間最晚是活動結束日當天（EventEndDate 存的是當天 0 點，所以比較「隔天 0 點」）
         "table_rule": ("[EventEndDate]>=[EventStartDate]"
                        " And ([EventSaleStartDate] Is Null Or [EventSaleStartDate]<[EventEndDate]+1)"
-                       " And ([EventRejectReason] Is Null Or [EventStatus]='已退回')",
-                       "活動結束日期不能早於開始日期；開賣時間不能晚於活動結束日期；只有已退回的活動才能填退回理由"),
+                       " And ([EventRejectReason] Is Null Or [EventStatus]='已退回' Or [EventStatus]='已下架')",
+                       "活動結束日期不能早於開始日期；開賣時間不能晚於活動結束日期；只有已退回、已下架的活動才能填理由"),
         "index": ["EventCategory_FK", "EventVenue_FK", "EventTitle", "EventStartDate", "EventEndDate",
                   "EventOriginalPrice", "EventOrganizer_FK", "EventStatus", "EventSaleStartDate"],
     },

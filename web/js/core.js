@@ -41,8 +41,11 @@ function priceView(original, best, url) {
 }
 
 // 審核狀態標籤：待審核、上架中、已退回、已下架
-const STATUS_TAG = { "待審核": "tag-warn", "上架中": "tag-free", "已退回": "tag-deal", "已下架": "" };
+const STATUS_TAG = { "待審核": "tag-warn", "上架中": "tag-free", "已退回": "tag-deal", "已下架": "", "違規下架": "tag-deal" };
 const statusTag = (s) => `<span class="tag ${STATUS_TAG[s] ?? ""}">${esc(s)}</span>`;
+// 顯示用的狀態：已下架再分成「違規下架」（管理員有寫理由）、「已結束」、「已下架」（商家自己下架）
+const shownStatus = (e) => (e.EventStatus !== "已下架" ? e.EventStatus : e.EventRejectReason ? "違規下架"
+  : e.EventEndDate.slice(0, 10) < ymd(new Date()) ? "已結束" : "已下架");
 const isoDay = (iso) => (iso ? iso.slice(0, 10) : "");
 
 function toast(message) {

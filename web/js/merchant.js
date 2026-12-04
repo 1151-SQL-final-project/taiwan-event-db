@@ -86,11 +86,48 @@ async function viewMerchant() {
   });
   list.querySelectorAll("[data-remove-event]").forEach((b) => b.addEventListener("click", () =>
     removeMyEvent(events.find((x) => x.EventID === Number(b.dataset.removeEvent)))));
+  list.querySelectorAll("[data-withdraw]").forEach((b) => b.addEventListener("click", () =>
+    withdrawMyEvent(events.find((x) => x.EventID === Number(b.dataset.withdraw)))));
   applyStatus();
 }
 
-// 上架中是下架；還沒公開的是撤回或刪除（有人收藏時改成已下架，規則在後端）
-const REMOVE_LABEL = { "上架中": "下架", "待審核": "撤回", "已退回": "刪除" };
+// 待審核不能直接改（管理員才不會通過沒看過的內容）：撤回後內容放回上架表單的草稿，改好再送出
+async function withdrawMyEvent(e) {
+  const key = `draft:${me.UserID}:new`;
+  const text = [e.SaveCount ? `有 ${e.SaveCount} 人收藏，所以原本這筆會留著並改成「已下架」，重新送出的是新的一筆。` : "",
+    "內容會放回上架表單，改好後再送出審核；沒有重新送出，管理員就看不到這場活動。",
+    store.get(key) ? "注意：目前還沒送出的上架草稿會被蓋掉。" : ""].join("");
+  if (!(await askConfirm(`要撤回「${e.EventTitle}」嗎？`, text, "撤回修改"))) return;
+  const oldDraft = store.get(key);
+  try {
+    const d = await api(`/api/events/${e.EventID}`);
+    const draft = JSON.stringify({
+      fields: { title: d.EventTitle, category_id: d.EventCategory_FK, venue_id: d.EventVenue_FK,
+        start_date: isoDay(d.EventStartDate), end_date: isoDay(d.EventEndDate), price: d.EventOriginalPrice ?? "",
+        url: d.EventURL ?? "", sale_start: (d.EventSaleStartDate ?? "").slice(0, 16), image_url: d.EventImageURL ?? "",
+        description: d.EventDescription ?? "" },
+      discounts: d.Discounts,
+      sessions: (d.EventShowTimes || "").split(";").filter(Boolean).map((s) => s.split("|")),
+    });
+    // 先存好草稿才撤回，內容不會不見
+    store.set(key, draft);
+    if (store.get(key) !== draft) throw new Error("瀏覽器不能存草稿，所以沒有撤回");
+    try {
+      await api(`/api/merchant/events/${e.EventID}?expect=${encodeURIComponent("待審核")}`, { method: "DELETE" });
+    } catch (err) {
+      store.set(key, oldDraft);
+      throw err;
+    }
+    toast("已撤回，改好後再送出審核");
+    location.hash = "#/merchant/new";
+  } catch (err) {
+    toast(err.message);
+    if (routeNow() === "#/merchant") viewMerchant();
+  }
+}
+
+// 上架中是下架；還沒公開的是刪除（有人收藏時改成已下架，規則在後端）
+const REMOVE_LABEL = { "上架中": "下架", "已退回": "刪除" };
 async function removeMyEvent(e) {
   const label = REMOVE_LABEL[e.EventStatus];
   const text = e.EventStatus === "上架中" ? "下架後使用者就看不到，也不能自己重新上架；要再上架可以複製成新活動送審。"
@@ -111,7 +148,7 @@ async function removeMyEvent(e) {
 function merchantCard(e) {
   const p = priceView(e.EventOriginalPrice, e.BestDiscountPrice, e.EventURL);
   return `<article class="card event-card m-card m-item ${e.EventStatus === "已退回" ? "m-card-rejected" : ""}" data-event-status="${esc(e.EventStatus)}">
-    <a class="m-thumb" href="#/event/${e.EventID}" tabindex="-1" aria-hidden="true">${eventThumb(e)}${statusTag(e.EventStatus === "已下架" && isEnded(e.EventEndDate) ? "已結束" : e.EventStatus)}</a>
+    <a class="m-thumb" href="#/event/${e.EventID}" tabindex="-1" aria-hidden="true">${eventThumb(e)}${statusTag(shownStatus(e))}</a>
     <div class="event-body">
       <div><span class="tag">${esc(e.CategoryName)}</span> ${p.tag ?? ""} ${saleTag(e.EventSaleStartDate)}
         ${e.EarlyBirdEnd ? `<span class="tag tag-deal">早鳥 ${esc(fmtDay(e.EarlyBirdEnd))} 截止</span>` : ""}</div>
@@ -121,10 +158,12 @@ function merchantCard(e) {
         <div>📍 ${esc(`${e.CityName}・${e.VenueName}`)}</div>
         <div>☆ ${e.SaveCount} 人收藏・優惠 ${e.DiscountCount} 筆</div>
       </div>
+      ${shownStatus(e) === "違規下架" ? `<div class="reject-note small">下架理由：${esc(e.EventRejectReason)}</div>` : ""}
       <div class="price-row">
         <span class="price ${p.muted ? "muted" : ""}">${esc(p.main)}</span>
         ${p.old ? `<span class="price-old">${esc(p.old)}</span>` : ""}
         ${e.EventStatus === "已下架" ? `<a class="btn m-edit" href="#/merchant/copy/${e.EventID}">複製成新活動</a>`
+          : e.EventStatus === "待審核" ? `<button type="button" class="btn m-edit" data-withdraw="${e.EventID}">撤回修改</button>`
           : `<button type="button" class="btn-text m-remove" data-remove-event="${e.EventID}">${REMOVE_LABEL[e.EventStatus]}</button>
           <a class="btn m-edit" href="#/merchant/edit/${e.EventID}">修改</a>`}
       </div>
@@ -163,13 +202,13 @@ async function viewEventForm(id, copyId = null) {
   const [opts, venues, e, mine] = await Promise.all([getOptions(), api("/api/venues"),
     id ? api(`/api/events/${id}`) : null, id ? [] : api("/api/merchant/events").catch(() => [])]);
   if (routeNow() !== here) return;
-  // 只能改自己的、還沒下架的活動（後端也會擋，這裡先說明，不要讓人填完才發現）
-  if (id && (e.EventOrganizer_FK !== me.UserID || e.EventStatus === "已下架")) {
+  // 只能改自己的、上架中或已退回的活動（後端也會擋，這裡先說明，不要讓人填完才發現）
+  if (id && (e.EventOrganizer_FK !== me.UserID || ["已下架", "待審核"].includes(e.EventStatus))) {
     const own = e.EventOrganizer_FK === me.UserID;
     app.innerHTML = `<div class="card empty"><h2>這場活動不能修改</h2>
-      <p>${own ? "已下架的活動不能修改，可以複製成新活動再送審。" : "這不是你上架的活動。"}</p>
+      <p>${own && e.EventStatus === "待審核" ? "審核中的活動不能修改，請到商家後台按「撤回修改」。" : own ? "已下架的活動不能修改，可以複製成新活動再送審。" : "這不是你上架的活動。"}</p>
       <a class="btn" href="#/merchant">回商家後台</a>
-      ${own ? `<a class="btn btn-primary" href="#/merchant/copy/${e.EventID}">複製成新活動</a>` : ""}</div>`;
+      ${own && e.EventStatus === "已下架" ? `<a class="btn btn-primary" href="#/merchant/copy/${e.EventID}">複製成新活動</a>` : ""}</div>`;
     return;
   }
   const venueOptions = (list, selected) => list.map((v) =>
