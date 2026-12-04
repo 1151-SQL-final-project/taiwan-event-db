@@ -102,24 +102,56 @@ document.addEventListener("error", (ev) => {
   } else if (img.dataset.cover !== undefined) img.parentElement.remove();
 }, true);
 
+// 活動卡片：整張是活動頁的連結；右上角的 ☆ 直接收藏（沒登入和使用者才有，商家、管理員不能收藏）
 function eventCard(e) {
-  const p = priceView(e.EventOriginalPrice, e.BestDiscountPrice, e.EventURL);
-  return `<a class="card event-card" href="#/event/${e.EventID}">
+  const p = priceView(e.EventOriginalPrice, e.EventURL, e.StudentPrice, e.EarlyBirdPrice);
+  return `<article class="card event-card">
+    <a class="event-link" href="#/event/${e.EventID}">
     ${eventThumb(e)}
     <div class="event-body">
-      <div><span class="tag">${esc(e.CategoryName)}</span> ${p.tag ?? ""} ${saleTag(e.EventSaleStartDate)}</div>
+      <div><span class="tag">${esc(e.CategoryName)}</span> ${p.tag} ${saleTag(e.EventSaleStartDate)}</div>
       <h3>${esc(e.EventTitle)}</h3>
       <div class="event-meta">
         <div>📅 ${fmtRange(e.EventStartDate, e.EventEndDate)}</div>
         <div>📍 ${esc(`${e.CityName}・${e.VenueName}`)}</div>
       </div>
       <div class="price-row">
-        <span class="price ${p.muted ? "muted" : ""}">${esc(p.main)}</span>
-        ${p.old ? `<span class="price-old">${esc(p.old)}</span>` : ""}
+        <span class="price ${p.muted ? "muted" : ""}">${esc(p.main)}</span>${dealsText(p.deals)}
       </div>
     </div>
-  </a>`;
+    </a>
+    ${canSave() ? saveStar(e) : ""}
+  </article>`;
 }
+
+const canSave = () => !me || me.UserRole === "使用者";
+function saveStar(e) {
+  const saved = savedIds.has(e.EventID);
+  return `<button type="button" class="card-save" data-save="${e.EventID}" aria-pressed="${saved}"
+    aria-label="${saved ? "取消收藏" : "收藏"}「${esc(e.EventTitle)}」" title="${saved ? "取消收藏" : "收藏"}">${saved ? "★" : "☆"}</button>`;
+}
+// 卡片的 ☆：沒登入就先到登入頁，登入後回到原本的頁面
+document.addEventListener("click", async (ev) => {
+  const button = ev.target.closest("[data-save]");
+  if (!button) return;
+  ev.preventDefault();
+  const id = Number(button.dataset.save);
+  if (!me) { viewLogin.returnTo = routeNow(); toast("登入後就能收藏"); location.hash = "#/login"; return; }
+  button.disabled = true;
+  try {
+    const saved = await setSaved(id, !savedIds.has(id));
+    document.querySelectorAll(`[data-save="${id}"]`).forEach((b) => {
+      b.textContent = saved ? "★" : "☆";
+      b.setAttribute("aria-pressed", saved);
+      b.title = saved ? "取消收藏" : "收藏";
+      b.setAttribute("aria-label", b.getAttribute("aria-label").replace(/^(取消收藏|收藏)/, saved ? "取消收藏" : "收藏"));
+    });
+  } catch (err) {
+    toast(err.message);
+  } finally {
+    button.disabled = false;
+  }
+});
 
 // 小區塊（即將開賣、早鳥即將截止）：先顯示前 4 筆，其他的按「顯示更多」才出現
 const STRIP_FIRST = 4;
@@ -155,7 +187,7 @@ async function loadEarlyBird() {
   const list = await api("/api/discounts/early-bird?days=14").catch(() => []);
   renderStrip("early-bird", "⏰ 早鳥即將截止", `14 天內截止・共 ${list.length} 場`, list, (d) => `
       <a class="card strip-item" href="#/event/${d.EventID}">
-        <span class="tag tag-warn">${d.DaysLeft === 0 ? "今天截止" : `剩 ${d.DaysLeft} 天`}</span>
+        <span class="tag tag-warn">${d.DaysLeft === 0 ? `今天${clock(d.DiscountEndDate) ? ` ${clock(d.DiscountEndDate)}` : ""}截止` : `剩 ${d.DaysLeft} 天`}</span>
         <b class="strip-title">${esc(d.EventTitle)}</b>
         <span><span class="price">${money(d.DiscountPrice)}</span>
           ${d.EventOriginalPrice ? `<span class="price-old">${money(d.EventOriginalPrice)}</span>` : ""}</span>

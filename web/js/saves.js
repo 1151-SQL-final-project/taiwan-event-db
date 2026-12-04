@@ -26,14 +26,14 @@ async function viewSaves() {
         ${esc(r.EventTitle)}（${esc(fmtTime(r.EventSaleStartDate))}）</span></a>`).join("")}</section>` : ""}
     ${reminders.length ? `<section style="margin-bottom: 18px">${reminders.map((r) => `
       <a class="reminder" href="#/event/${r.EventID}">⏰ <span><b>${r.DaysLeft === 0 ? "今天" : `${r.DaysLeft} 天後`}截止</b>：
-        ${esc(r.EventTitle)} 的${esc(r.DiscountTypeName)}（${money(r.DiscountPrice)}）</span></a>`).join("")}</section>` : ""}
+        ${esc(r.EventTitle)} 的${esc(r.DiscountTypeName)}（${money(r.DiscountPrice)}，${esc(fmtDeadline(r.DiscountEndDate))} 截止）</span></a>`).join("")}</section>` : ""}
     <section class="card">${saves.length ? saves.map((s) => `
       <div class="save-row ${s.EventStatus === "上架中" ? "" : "is-off"}">
         ${s.EventStatus === "上架中" ? `<a class="save-thumb" href="#/event/${s.EventID}" tabindex="-1" aria-hidden="true">${eventThumb(s)}</a>`
           : `<div class="save-thumb" aria-hidden="true">${eventThumb(s)}</div>`}
         <div style="min-width: 0">
           ${s.EventStatus === "上架中" ? `<a href="#/event/${s.EventID}">${esc(s.EventTitle)}</a>`
-            : `<span class="save-title">${esc(s.EventTitle)}</span> ${statusTag(s.EventStatus)}`}
+            : `<span class="save-title">${esc(s.EventTitle)}</span> ${statusTag(shownStatus(s))}`}
           <div class="muted small">${esc(s.CategoryName)}・${fmtRange(s.EventStartDate, s.EventEndDate)}・${esc(s.CityName)}・收藏於 ${fmtDay(s.SaveDate)}</div>
           ${notOnSale(s.EventSaleStartDate) ? `<div class="small">${saleTag(s.EventSaleStartDate)}</div>` : ""}
         </div>
@@ -42,8 +42,12 @@ async function viewSaves() {
     </section>`;
   app.querySelectorAll("[data-unsave]").forEach((b) => b.addEventListener("click", async () => {
     b.disabled = true;
-    await api(`/api/saves/${b.dataset.unsave}`, { method: "DELETE" });
-    toast("已取消收藏");
-    viewSaves();
+    try {
+      await setSaved(Number(b.dataset.unsave), false);
+      viewSaves();
+    } catch (err) { // 例如斷線：說明原因，按鈕可以再按一次
+      toast(`取消收藏失敗：${err.message}`);
+      b.disabled = false;
+    }
   }));
 }

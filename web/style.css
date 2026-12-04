@@ -129,6 +129,15 @@ h2 { font-size: 1.15rem; }
 .filters { padding: 14px 16px; display: grid; gap: 12px; }
 .filter-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
 .filter-more { display: grid; gap: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+/* 手機：篩選條件收在「篩選條件」按鈕裡，先看到搜尋結果 */
+.filter-toggle { display: none; }
+.filter-toggle .count { font-size: .8rem; padding: 0 8px; border-radius: 999px; background: var(--accent); color: #fff; }
+@media (max-width: 720px) {
+  .filter-toggle { display: flex; width: 100%; justify-content: center; gap: 6px; margin-top: 10px; }
+  .filter-toggle[aria-expanded="true"] > span:last-child { transform: rotate(180deg); }
+  .filter-more:not(.open) { display: none; }
+  .filter-more.open { margin-top: 12px; }
+}
 .filter-row { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
 .filter-row.dates { grid-template-columns: 1fr 1fr 2fr; align-items: end; }
 @media (max-width: 720px) {
@@ -142,6 +151,7 @@ h2 { font-size: 1.15rem; }
 .chip span { display: inline-block; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line);
   background: var(--surface); cursor: pointer; font-size: .9rem; user-select: none; }
 .chip input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chip input:disabled + span { opacity: .45; cursor: not-allowed; }
 .chip input:focus-visible + span { outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; }
 .chip-label { font-size: .82rem; color: var(--text-2); font-weight: 500; margin-bottom: 4px; }
 .quick-dates { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -171,8 +181,14 @@ h2 { font-size: 1.15rem; }
 .results-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 24px 0 12px; flex-wrap: wrap; }
 .results-head .input { width: auto; }
 .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
-.event-card { display: flex; flex-direction: column; overflow: hidden; text-decoration: none; color: inherit;
+.event-card { display: flex; flex-direction: column; overflow: hidden; text-decoration: none; color: inherit; position: relative;
   transition: border-color .2s, transform .2s ease, box-shadow .2s ease; }
+.event-link { display: flex; flex-direction: column; flex: 1; color: inherit; text-decoration: none; }
+/* 卡片右上角的收藏星號 */
+.card-save { position: absolute; top: 8px; right: 8px; width: 38px; height: 38px; border-radius: 50%; border: 0;
+  background: rgb(15 23 32 / .62); color: #fff; font-size: 1.25rem; line-height: 1; cursor: pointer; }
+.card-save:hover, .card-save:focus-visible { background: rgb(15 23 32 / .85); }
+.card-save[aria-pressed="true"] { color: #f5c04e; }
 .event-body { padding: 14px 18px 16px; display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
 .event-thumb { aspect-ratio: 16 / 9; background: var(--surface-2); overflow: hidden; }
 .event-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -185,6 +201,8 @@ h2 { font-size: 1.15rem; }
 .price { font-weight: 700; font-size: 1.05rem; }
 .price.muted { font-weight: 400; font-size: .88rem; color: var(--text-3); }
 .price-old { color: var(--text-3); text-decoration: line-through; font-size: .88rem; }
+.price-deal { color: var(--deal); font-size: .88rem; font-weight: 500; }
+.price-deal-big { color: var(--deal); }
 .empty { padding: 40px 20px; text-align: center; color: var(--text-2); }
 .more { display: flex; justify-content: center; margin-top: 18px; }
 

@@ -19,9 +19,11 @@ async function viewSearch() {
     </section>
     <form class="card filters" id="filters">
       <div class="filter-search">
-        <label class="field"><span class="sr-only">關鍵字</span><input class="input" name="keyword" type="search" placeholder="搜尋活動或場館，例如：爵士、陶藝"></label>
+        <label class="field"><span class="sr-only">關鍵字</span><input class="input" name="keyword" type="search" placeholder="搜尋活動、場館或地區"></label>
         <button class="btn btn-primary">搜尋活動</button>
       </div>
+      <button type="button" class="btn filter-toggle" id="filter-toggle" aria-expanded="false" aria-controls="filter-more">
+        篩選條件 <span class="count" id="filter-count" hidden></span><span aria-hidden="true">▾</span></button>
       <div class="filter-more" id="filter-more">
         <div class="filter-row">
           <label class="field"><span>縣市</span><select class="input" name="city_id"><option value="">全部縣市</option>
@@ -66,7 +68,7 @@ async function viewSearch() {
     <div class="results-head">
       <h2 id="result-count" aria-live="polite">　</h2>
       <label class="field"><span class="sr-only">排序</span>
-        <select class="input" id="sort"><option value="date">依日期（進行中優先）</option><option value="ending">快結束的優先</option><option value="price">價格低到高</option><option value="sale">即將開賣的優先</option></select>
+        <select class="input" id="sort"><option value="date">依日期（進行中優先）</option><option value="ending">快結束的優先</option><option value="price">全票價格低到高</option><option value="sale">即將開賣的優先</option></select>
       </label>
     </div>
     <div class="grid" id="results"></div>
@@ -74,7 +76,10 @@ async function viewSearch() {
     <div id="highlights-below"></div>`;
 
   const form = document.getElementById("filters");
-  const initial = search.params ?? new URLSearchParams();
+  // 搜尋條件以網址為準（重新整理、分享連結都會保留）；網址沒有條件時，用這次瀏覽最後一次的條件
+  const fromUrl = new URLSearchParams(location.hash.split("?")[1] || "");
+  const initial = [...fromUrl].length ? fromUrl : search.params ?? new URLSearchParams();
+  const sameAsLast = search.params && sortedQuery(initial) === sortedQuery(search.params);
   for (let [key, value] of initial) {
     // 類型下拉選單同時代表 category_id（單一類別）和 category_group（整組，值是「group:學習類」）
     if (key === "category_id") key = "category";
@@ -98,16 +103,32 @@ async function viewSearch() {
   };
   limitCities();
   document.getElementById("sort").value = initial.get("sort") || "date";
+  // 「只看免費」和優惠類型不會同時成立（免費活動沒有優惠價），勾了一邊就停用另一邊
+  const discountBoxes = [...form.querySelectorAll('[name="discount_type_id"]')], freeBox = form.elements.free_only;
+  const syncFree = () => {
+    discountBoxes.forEach((b) => { b.disabled = freeBox.checked; if (freeBox.checked) b.checked = false; });
+    freeBox.disabled = discountBoxes.some((b) => b.checked);
+    const why = "免費活動沒有優惠價，「只看免費」和優惠不能同時選";
+    [freeBox, ...discountBoxes].forEach((b) => { b.closest(".chip").title = b.disabled ? why : ""; });
+  };
+  syncFree();
+  // 手機：篩選條件預設收起來，先看到搜尋結果
+  const toggle = document.getElementById("filter-toggle");
+  toggle.addEventListener("click", () => {
+    const open = toggle.getAttribute("aria-expanded") !== "true";
+    toggle.setAttribute("aria-expanded", open);
+    document.getElementById("filter-more").classList.toggle("open", open);
+  });
 
   form.addEventListener("submit", (e) => { e.preventDefault(); runSearch(form); });
-  form.addEventListener("reset", () => setTimeout(() => { checkAll(); limitCities(); runSearch(form, false); }));
+  form.addEventListener("reset", () => setTimeout(() => { checkAll(); limitCities(); syncFree(); runSearch(form, false); }));
   form.querySelectorAll('[name="region"]').forEach((el) => el.addEventListener("change", limitCities));
   // 日期打到一半（例如年份還沒打完）先不搜尋
   ["date_from", "date_to"].forEach((name) => form.elements[name].addEventListener("change", (ev) => {
     if (ev.target.checkValidity()) runSearch(form);
   }));
   form.querySelectorAll('[name="region"], [name="phase"], [name="discount_type_id"], [name="free_only"], select').forEach((el) =>
-    el.addEventListener("change", () => runSearch(form)));
+    el.addEventListener("change", () => { syncFree(); runSearch(form); }));
   document.getElementById("sort").addEventListener("change", () => runSearch(form));
   form.querySelectorAll("[data-quick]").forEach((b) => b.addEventListener("click", () => {
     const [from, to] = quickRange(b.dataset.quick);
@@ -119,13 +140,27 @@ async function viewSearch() {
 
   loadSaleSoon();
   loadEarlyBird();
-  if (search.params && search.items.length) {
+  if (sameAsLast && search.items.length) {
+    showQuery(search.params);
     placeHighlights();
     renderResults();
     requestAnimationFrame(() => window.scrollTo(0, search.scrollY));
   } else {
     runSearch(form, false);
   }
+}
+
+// 比較兩組搜尋條件用（順序不同也算一樣）
+const sortedQuery = (params) => [...params].map(([k, v]) => `${k}=${v}`).sort().join("&");
+
+// 把搜尋條件放進網址（不另外產生一筆瀏覽紀錄），並更新手機「篩選條件」按鈕上已選幾項
+function showQuery(params) {
+  const query = new URLSearchParams([...params].filter(([k, v]) => !(k === "sort" && v === "date"))).toString();
+  history.replaceState(null, "", `#/search${query ? `?${query}` : ""}`);
+  lastListPage = location.hash;
+  const count = [...params].filter(([k]) => !["keyword", "sort"].includes(k)).length;
+  const badge = document.getElementById("filter-count");
+  if (badge) { badge.textContent = `已選 ${count}`; badge.hidden = !count; }
 }
 
 // 「即將開賣」「早鳥即將截止」：還沒搜尋時放在搜尋結果上面；使用者搜尋之後移到結果下面，先看到結果
@@ -182,6 +217,7 @@ function runSearch(form, byUser = true) {
   }
   params.set("sort", document.getElementById("sort").value);
   search.params = params;
+  showQuery(params);
   search.items = [];
   document.getElementById("results").innerHTML = '<div class="skeleton"></div>'.repeat(3);
   fetchPage(1);

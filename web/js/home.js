@@ -40,10 +40,7 @@ async function loadHomeSections(here) {
     box.innerHTML = `
       <div class="strip-head"><h2>${title}</h2><span class="muted small">${note}</span></div>
       <div class="grid">${data.items.map(eventCard).join("")}</div>
-      ${data.total > data.items.length ? `<div class="more"><a class="btn" href="#/search" data-see-all>看全部 ${data.total.toLocaleString("zh-TW")} 場</a></div>` : ""}`;
-    box.querySelector("[data-see-all]")?.addEventListener("click", () => {
-      Object.assign(search, { params: query, items: [], total: 0, page: 1, scrollY: 0, userSearched: false });
-    });
+      ${data.total > data.items.length ? `<div class="more"><a class="btn" href="#/search?${esc(query)}" data-see-all>看全部 ${data.total.toLocaleString("zh-TW")} 場</a></div>` : ""}`;
     box.hidden = false;
   };
   await Promise.all([

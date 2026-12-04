@@ -146,11 +146,11 @@ async function removeMyEvent(e) {
 
 // 和找活動的活動卡片一樣（圖片、類別、票價、日期、場館），左上角加審核狀態，下方加收藏數與操作按鈕
 function merchantCard(e) {
-  const p = priceView(e.EventOriginalPrice, e.BestDiscountPrice, e.EventURL);
+  const p = priceView(e.EventOriginalPrice, e.EventURL, e.StudentPrice, e.EarlyBirdPrice);
   return `<article class="card event-card m-card m-item ${e.EventStatus === "已退回" ? "m-card-rejected" : ""}" data-event-status="${esc(e.EventStatus)}">
     <a class="m-thumb" href="#/event/${e.EventID}" tabindex="-1" aria-hidden="true">${eventThumb(e)}${statusTag(shownStatus(e))}</a>
     <div class="event-body">
-      <div><span class="tag">${esc(e.CategoryName)}</span> ${p.tag ?? ""} ${saleTag(e.EventSaleStartDate)}
+      <div><span class="tag">${esc(e.CategoryName)}</span> ${saleTag(e.EventSaleStartDate)}
         ${e.EarlyBirdEnd ? `<span class="tag tag-deal">早鳥 ${esc(fmtDay(e.EarlyBirdEnd))} 截止</span>` : ""}</div>
       <h3><a href="#/event/${e.EventID}">${esc(e.EventTitle)}</a></h3>
       <div class="event-meta">
@@ -160,8 +160,7 @@ function merchantCard(e) {
       </div>
       ${shownStatus(e) === "違規下架" ? `<div class="reject-note small">下架理由：${esc(e.EventRejectReason)}</div>` : ""}
       <div class="price-row">
-        <span class="price ${p.muted ? "muted" : ""}">${esc(p.main)}</span>
-        ${p.old ? `<span class="price-old">${esc(p.old)}</span>` : ""}
+        <span class="price ${p.muted ? "muted" : ""}">${esc(p.main)}</span>${dealsText(p.deals)}
         ${e.EventStatus === "已下架" ? `<a class="btn m-edit" href="#/merchant/copy/${e.EventID}">複製成新活動</a>`
           : e.EventStatus === "待審核" ? `<button type="button" class="btn m-edit" data-withdraw="${e.EventID}">撤回修改</button>`
           : `<button type="button" class="btn-text m-remove" data-remove-event="${e.EventID}">${REMOVE_LABEL[e.EventStatus]}</button>

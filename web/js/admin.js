@@ -151,7 +151,7 @@ function discountPeriod(d) {
 }
 
 function reviewPanel({ event: e, similar, organizer_history: history }) {
-  const p = priceView(e.EventOriginalPrice, null, e.EventURL);
+  const p = priceView(e.EventOriginalPrice, e.EventURL);
   const sessions = sessionLines(e.EventShowTimes);
   const showSessions = sessions.length > 1 || (sessions.length === 1 && !!clock(sessions[0][0]));
   const actions = (ADMIN_ACTIONS[e.EventStatus] ?? []).filter(([to]) => !(to === "上架中" && e.IsEnded));

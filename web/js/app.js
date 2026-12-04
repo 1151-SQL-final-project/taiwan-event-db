@@ -1,5 +1,5 @@
 // 探點：單頁式網頁。網址 # 後面決定顯示哪一頁：
-//   #/ 首頁　#/search 找活動　#/event/12 活動詳情　#/saves 我的收藏　#/stats 數據　#/login 登入／註冊
+//   #/ 首頁　#/search 找活動（#/search?keyword=… 帶著搜尋條件）　#/event/12 活動詳情　#/saves 我的收藏　#/stats 數據　#/login 登入／註冊
 //   #/merchant 商家後台　#/merchant/new 上架活動　#/merchant/copy/12 複製成新活動　#/merchant/edit/12 修改活動　#/admin 管理員後台
 // 三種角色：使用者（查詢、收藏）、商家（上架、修改自己的活動）、管理員（審核、下架、統計）。
 // 畫面上依角色顯示不同選單，但真正的權限檢查在後端（api/common.py 的 require_role）。
@@ -12,7 +12,7 @@
 
 const routes = [
   [/^#\/?$/, viewHome, "home", ""],
-  [/^#\/search$/, viewSearch, "search", "找活動"],
+  [/^#\/search(\?.*)?$/, viewSearch, "search", "找活動"],
   [/^#\/event\/(\d+)$/, viewEvent, null, "活動"],
   [/^#\/saves$/, viewSaves, "saves", "我的收藏"],
   [/^#\/stats$/, viewStats, "stats", "數據"],
@@ -33,8 +33,12 @@ function setTitle(text) {
   document.title = text ? `${text}｜探點` : "探點";
 }
 
+// 最近一個「列表頁」（活動頁、登入頁以外）：活動頁的「← 回…」回到這裡
+let lastListPage = null;
+
 async function router() {
   const hash = location.hash || "#/";
+  if (!/^#\/(event|login)(\/|$)/.test(hash)) lastListPage = hash;
   const [pattern, view, nav, title] = routes.find(([re]) => re.test(hash)) ?? [/^/, viewNotFound, null, "找不到頁面"];
   setTitle(title);
   setMenu(false);
