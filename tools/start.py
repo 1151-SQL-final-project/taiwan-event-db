@@ -5,11 +5,12 @@
    上次安裝到一半中斷（例如斷網）時，會自動補裝
 2. 第一次執行：產生資料庫 db\\events.accdb（約 1 分鐘）
 3. 啟動網站，等網站準備好後自動用瀏覽器打開；關掉這個視窗就會停止網站
-   如果 8000 已經有探點在跑（例如重複點了捷徑），就直接打開瀏覽器
+   如果 8000 已經有探點在跑（例如重複點了捷徑），就直接打開瀏覽器；
+   8000 被其他程式佔用時，自動改用 8001～8010 中第一個可以用的
 
 另外：
     python tools\\start.py --shortcut     在桌面建立「探點」捷徑（建立桌面捷徑.bat 就是執行這個）
-    python tools\\start.py --port 8001    改用其他連接埠
+    python tools\\start.py --port 8001    指定連接埠（指定後就不會自動換）
 只用 Python 內建模組，還沒建虛擬環境時也能執行。
 """
 import argparse
@@ -28,6 +29,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 VENV_PYTHON = ROOT / ".venv" / "Scripts" / "python.exe"
 DB_FILE = ROOT / "db" / "events.accdb"
 ICON = ROOT / "tools" / "tandian.ico"
+PORTS = range(8000, 8011)  # 沒指定 --port 時，從 8000 開始依序找可以用的連接埠
 
 
 def step(message):
@@ -109,8 +111,16 @@ def tandian_running(port: int) -> bool:
 
 
 def port_free(port: int) -> bool:
+    """沒有程式在用，而且 Windows 允許使用（有些連接埠會被系統保留，要實際綁定才知道）。"""
     with socket.socket() as s:
-        return s.connect_ex(("127.0.0.1", port)) != 0
+        if s.connect_ex(("127.0.0.1", port)) == 0:
+            return False
+    with socket.socket() as s:
+        try:
+            s.bind(("127.0.0.1", port))
+        except OSError:
+            return False
+    return True
 
 
 def open_when_ready(url: str):
@@ -126,15 +136,20 @@ def open_when_ready(url: str):
     print(f"\n網站一分鐘內沒有回應，請看上面的訊息；也可以自己打開 {url}")
 
 
-def serve(port: int, browser: bool):
-    url = f"http://127.0.0.1:{port}/"
-    if tandian_running(port):
-        print(f"\n✓ 探點已經在 {url} 執行中，直接打開瀏覽器")
-        if browser:
-            webbrowser.open(url)
-        return
-    if not port_free(port):
-        stop(f"連接埠 {port} 被其他程式佔用", f"關掉那個程式，或改用其他連接埠：python tools\\start.py --port {port + 1}")
+def serve(ports, browser: bool):
+    """依序看 ports：已經有探點在跑就打開它；可以用就在這裡啟動；被其他程式佔用就看下一個。"""
+    for port in ports:
+        url = f"http://127.0.0.1:{port}/"
+        if tandian_running(port):
+            print(f"\n✓ 探點已經在 {url} 執行中，直接打開瀏覽器")
+            if browser:
+                webbrowser.open(url)
+            return
+        if port_free(port):
+            break
+        print(f"\n！連接埠 {port} 不能用（被其他程式佔用或系統保留）", flush=True)
+    else:
+        stop("找不到可以用的連接埠", "關掉佔用的程式，或指定其他連接埠：python tools\\start.py --port 8080")
     step(f"啟動網站 {url}")
     if browser:
         threading.Thread(target=open_when_ready, args=(url,), daemon=True).start()
@@ -171,7 +186,7 @@ def main():
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="一鍵啟動探點")
-    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--port", type=int, help="指定連接埠（不指定就從 8000 開始找可以用的）")
     parser.add_argument("--no-browser", action="store_true", help="不要自動打開瀏覽器")
     parser.add_argument("--shortcut", action="store_true", help="在桌面建立捷徑")
     args = parser.parse_args()
@@ -181,7 +196,7 @@ def main():
     print(f"探點｜專題資料夾：{ROOT}")
     ensure_venv()
     ensure_database()
-    serve(args.port, not args.no_browser)
+    serve([args.port] if args.port else PORTS, not args.no_browser)
 
 
 if __name__ == "__main__":
