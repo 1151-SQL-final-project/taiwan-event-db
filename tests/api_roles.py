@@ -387,6 +387,32 @@ def run():
     status, data = api("POST", f"/api/admin/events/{ended}/status", {"status": "上架中"}, token=admin)
     check("已結束的活動不能重新上架", status == 400, data.get("detail"))
 
+    print("【商家下架、撤回、刪除】")
+    remove = lambda i, who=merchant: api("DELETE", f"/api/merchant/events/{i}", token=who)
+    check("不能撤掉別人的活動", remove(event_id, other_merchant)[0] == 404)
+    check("只有商家能撤", remove(event_id, student)[0] == 403)
+    check("上架中 → 已下架", remove(event_id)[1].get("result") == "offline" and search(keyword=title)["total"] == 0)
+    check("已下架不能再撤一次", remove(event_id)[0] == 400)
+    new = api("POST", "/api/merchant/events", {**event, "title": title + "（撤回）"}, token=merchant)[1]["event_id"]
+    check("待審核、沒人收藏 → 刪除", remove(new)[1].get("result") == "deleted"
+          and api("GET", f"/api/events/{new}", token=merchant)[0] == 404)
+    api("POST", f"/api/admin/events/{event_id}/status", {"status": "上架中"}, token=admin)
+    api("PUT", f"/api/merchant/events/{event_id}", event, token=merchant)
+    check("待審核、有人收藏 → 改成已下架，收藏留著", remove(event_id)[1].get("result") == "offline"
+          and any(s["EventID"] == event_id for s in api("GET", "/api/saves", token=student)[1]))
+
+    print("【修改密碼】")
+    email = f"pw{uuid.uuid4().hex[:8]}@example.org"
+    user_token = api("POST", "/api/auth/register", {"name": "改密碼", "email": email, "password": "oldpass12"})[1]["token"]
+    change = lambda old, new, t=user_token: api("PUT", "/api/me/password", {"old_password": old, "new_password": new}, token=t)[0]
+    check("目前密碼錯 → 400", change("wrongpass", "newpass12") == 400)
+    check("新密碼太短 → 400", change("oldpass12", "short") == 400)
+    check("改密碼成功，只能用新密碼登入", change("oldpass12", "newpass12") == 200
+          and api("POST", "/api/auth/login", {"email": email, "password": "newpass12"})[0] == 200
+          and api("POST", "/api/auth/login", {"email": email, "password": "oldpass12"})[0] == 401)
+    check("示範帳號不能改密碼", change("test1234", "newpass12", merchant) == 400)
+    check("沒登入不能改密碼", change("a", "newpass12", None) == 401)
+
     print("【各審核狀態場數】")
     status, data = api("GET", "/api/admin/events?page_size=1", token=admin)
     check("活動管理的狀態分頁有各審核狀態場數（GROUP BY），加起來等於全部",

@@ -127,8 +127,8 @@ $env:EVENT_DB_PATH = "C:\完整路徑\活動資料庫.accdb"
 ### 自動測試
 
 ```powershell
-.venv\Scripts\python tests\api_roles.py              # API：三種角色權限、上架 → 審核（含退回理由）→ 收藏 → 下架、開賣時間、重複提醒（113 項）
-.venv\Scripts\python tests\e2e_web.py                # 網頁：用 Edge 實際操作（150 項，含商家上架、示範帳號一鍵登入、退回彈窗、重複提醒、即將開賣）
+.venv\Scripts\python tests\api_roles.py              # API：三種角色權限、上架 → 審核（含退回理由）→ 收藏 → 下架、開賣時間、重複提醒（124 項）
+.venv\Scripts\python tests\e2e_web.py                # 網頁：用 Edge 實際操作（156 項，含商家上架、示範帳號一鍵登入、退回彈窗、重複提醒、即將開賣）
 .venv\Scripts\python db\build_admin_frontend.py      # 產生 Access 管理後台
 .venv\Scripts\python tests\verify_access_frontend.py # Access 後台（18 項）
 ```
