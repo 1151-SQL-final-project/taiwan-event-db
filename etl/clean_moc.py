@@ -70,7 +70,12 @@ for _t, _city in TOWNSHIPS.items():
 # 文化部類別 → 本系統類別；之後再依標題關鍵字細分
 CATEGORY_MAP = {"1": "音樂表演", "17": "音樂表演", "2": "戲劇", "3": "舞蹈", "6": "展覽", "7": "講座", "19": "研習營隊"}
 WORKSHOP_WORDS = ["工作坊", "DIY", "手作", "體驗課"]
-SCIENCE_WORDS = ["科學", "科普", "天文", "恐龍", "化石", "生物", "自然史", "昆蟲", "宇宙", "太空"]
+# 「衍生物」不是生物，所以「生物」前面不能是「衍」
+SCIENCE_RE = re.compile(r"科學|科普|天文|恐龍|化石|(?<!衍)生物|自然史|昆蟲|宇宙|太空")
+# 劇團名稱，不代表活動形式（例如「【表演工作坊】《彈琴說愛》」是表演工作坊劇團的戲）
+TROUPE_NAMES = ["表演工作坊"]
+# 標題是展覽或演出：就算提到工作坊、手作、營隊（例如「夏令營作品巡迴展」「舞踏公演 × 工作坊」），也不改成工作坊或研習營隊
+SHOW_RE = re.compile(r"作品展|成果展|巡迴展|常設展|特展|展$|公演|演出|音樂會")
 CAMP_WORDS = ["營隊", "研習營", "夏令營", "冬令營", "寒假營", "暑假營"]
 
 # 優惠類型 → 在優惠說明裡找的關鍵字
@@ -176,6 +181,46 @@ def clean_venue_name(name: str, address: str) -> str:
         stats["場館名稱：只有行政區，改用地址"] += 1
         return fit(address, 50)
     return fit(name, 50)
+
+
+def squash(text: str) -> str:
+    """比對名稱用：全形轉半形，只留下文字與數字。"""
+    return re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", text)).replace("台", "臺")
+
+
+def looks_like_event(name: str, titles: list[str]) -> bool:
+    """場館名稱其實是活動名稱：有書名號《》、包含在這裡辦的活動名稱（例如活動名稱後面加「-花蓮場」），
+    或是以「展」「展覽」「分享會」「座談會」結尾（例如「《週日限定風景》攝影特展」「【樂齡心講堂】-名人座談分享會」）。"""
+    if re.search(r"[《》]", name) or re.search(r"(展|展覽|分享會|座談會)$", name):
+        return True
+    key = squash(name)
+    return any(len(squash(t)) >= 6 and squash(t) in key for t in titles)
+
+
+def rename_event_like_venues(venues: list[dict], events: list[dict]) -> int:
+    """把「其實是活動名稱」的場館改名：同地址有別的場館就用那個名稱（兩筆合併），沒有就用地址。
+    venues 是 moc_venues.csv 的列，events 是 moc_events.csv 的列（用 VenueName 對應）。回傳改了幾個場館。"""
+    titles: dict[str, list] = {}
+    for e in events:
+        titles.setdefault(e["VenueName"], []).append(e["EventTitle"])
+    by_address = {}
+    for v in venues:
+        if not looks_like_event(v["VenueName"], titles.get(v["VenueName"], [])):
+            by_address.setdefault((v["CityName"], address_key(v["VenueAddress"])), v["VenueName"])
+    renamed, keep = {}, []
+    for v in venues:
+        if not looks_like_event(v["VenueName"], titles.get(v["VenueName"], [])):
+            keep.append(v)
+            continue
+        same = by_address.get((v["CityName"], address_key(v["VenueAddress"])))
+        renamed[v["VenueName"]] = same or fit(v["VenueAddress"], 50)
+        if not same:
+            keep.append({**v, "VenueName": renamed[v["VenueName"]]})
+    for e in events:
+        e["VenueName"] = renamed.get(e["VenueName"], e["VenueName"])
+    venues[:] = keep
+    stats["場館：名稱其實是活動名稱，改用同地址的場館或地址"] += len(renamed)
+    return len(renamed)
 
 
 # ---------- 票價 ----------
@@ -298,13 +343,19 @@ def event_price(raw: dict) -> tuple[int | None, str]:
 # ---------- 類別 ----------
 
 def event_category(raw: dict) -> str:
-    category = CATEGORY_MAP[raw["category"]]
-    title = raw["title"]
-    if any(w in title for w in WORKSHOP_WORDS):
+    return classify(CATEGORY_MAP[raw["category"]], raw["title"])
+
+
+def classify(category: str, title: str) -> str:
+    """文化部類別再依標題細分：工作坊、科普展覽、研習營隊。劇團名稱先拿掉；展覽、演出不改成工作坊或營隊。"""
+    for name in TROUPE_NAMES:
+        title = title.replace(name, "")
+    is_show = bool(SHOW_RE.search(title.strip()))
+    if not is_show and any(w in title for w in WORKSHOP_WORDS):
         new = "工作坊"
-    elif category == "展覽" and any(w in title for w in SCIENCE_WORDS):
+    elif category == "展覽" and SCIENCE_RE.search(title):
         new = "科普展覽"
-    elif any(w in title for w in CAMP_WORDS):
+    elif not is_show and any(w in title for w in CAMP_WORDS):
         new = "研習營隊"
     else:
         return category
@@ -437,6 +488,45 @@ def merge_twins(events: list[dict], discounts: list[dict], candidates: list[dict
     return events, merged, candidates
 
 
+def merge_year_splits(events: list[dict], discounts: list[dict]) -> dict[str, str]:
+    """文化部有些長期展覽在跨年處拆成兩筆（例如 1/29–12/31 和隔年 1/1–1/10）：
+    名稱相同、同一個場館，後一筆的開始日是前一筆結束日的隔天，就合併成一筆（期間接起來、場次合併）。
+    events 是 moc_events.csv 的列（日期格式 YYYY/MM/DD），會直接修改；回傳 {被合併掉的 EventKey: 保留的 EventKey}。"""
+    day = lambda text: dt.datetime.strptime(text, "%Y/%m/%d").date()
+    count = collections.Counter(e["EventKey"] for e in events)
+    groups: dict[tuple, list] = {}
+    for e in events:
+        if count[e["EventKey"]] == 1:  # 在多個場館舉辦的活動不處理
+            groups.setdefault((squash(e["EventTitle"]), e["VenueName"]), []).append(e)
+    replaced = {}
+    for rows in groups.values():
+        rows.sort(key=lambda e: e["EventStartDate"])
+        keep = rows[0]
+        for e in rows[1:]:
+            if day(e["EventStartDate"]) - day(keep["EventEndDate"]) == dt.timedelta(days=1):
+                keep["EventEndDate"] = e["EventEndDate"]
+                keep["EventShowTimes"] = ";".join(filter(None, [keep["EventShowTimes"], e["EventShowTimes"]]))
+                for field in FILL_FIELDS:
+                    if not str(keep[field]).strip() and str(e[field]).strip():
+                        keep[field] = e[field]
+                replaced[e["EventKey"]] = keep["EventKey"]
+            else:
+                keep = e
+    events[:] = [e for e in events if e["EventKey"] not in replaced]
+    has = {(d["EventKey"], d["DiscountTypeName"]) for d in discounts if d["EventKey"] not in replaced}
+    kept = []
+    for d in discounts:
+        if d["EventKey"] in replaced:
+            d = {**d, "EventKey": replaced[d["EventKey"]]}
+            if (d["EventKey"], d["DiscountTypeName"]) in has:
+                continue
+            has.add((d["EventKey"], d["DiscountTypeName"]))
+        kept.append(d)
+    discounts[:] = kept
+    stats["活動：跨年拆成兩筆，合併"] += len(replaced)
+    return replaced
+
+
 # ---------- 主程式 ----------
 
 def write_csv(path: pathlib.Path, rows: list[dict], columns: list[str]):
@@ -549,11 +639,14 @@ def main():
             stats["場館：不同縣市同名，名稱加註縣市"] += 1
     for e in events:
         e["VenueName"] = venues[e.pop("_venue")]["VenueName"]
+    venue_rows = list(venues.values())
+    rename_event_like_venues(venue_rows, events)
+    merge_year_splits(events, discounts)
 
-    stats["匯入活動（依場館拆分後）"], stats["匯入場館"] = len(events), len(venues)
+    stats["匯入活動（依場館拆分後）"], stats["匯入場館"] = len(events), len(venue_rows)
     stats["匯入活動（不重複 EventKey）"] = len({e["EventKey"] for e in events})
 
-    write_csv(CLEAN_DIR / "moc_venues.csv", list(venues.values()), ["VenueName", "CityName", "VenueAddress"])
+    write_csv(CLEAN_DIR / "moc_venues.csv", venue_rows, ["VenueName", "CityName", "VenueAddress"])
     # EventPriceNote 不是資料表欄位：build_db.py 會把它加在 EventDescription 開頭（【票價】…）
     write_csv(CLEAN_DIR / "moc_events.csv", events,
               ["EventKey", "EventTitle", "CategoryName", "VenueName", "EventStartDate", "EventEndDate",
