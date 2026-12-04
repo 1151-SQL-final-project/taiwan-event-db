@@ -260,6 +260,23 @@ def merchant_create_event(body: EventBody, user: dict = Depends(require_role(MER
     return {"event_id": event_id, "status": PENDING}
 
 
+@router.delete("/api/merchant/events/{event_id}")
+def merchant_remove_event(event_id: int, user: dict = Depends(require_role(MERCHANT))):
+    """商家撤掉自己的活動：上架中 → 已下架；待審核、已退回沒人收藏就刪除，有人收藏改成已下架（收藏紀錄留著）。"""
+    with db.connect() as conn:
+        mine = db.run(conn, "merchant/list_my_events", organizer_id=user["UserID"])
+        event = next((e for e in mine if e["EventID"] == event_id), None)
+        if event is None:
+            raise HTTPException(404, "找不到這個活動，或不是你上架的活動")
+        if event["EventStatus"] == OFFLINE:
+            raise HTTPException(400, "這場活動已經下架了")
+        if event["EventStatus"] != LISTED and event["SaveCount"] == 0:
+            db.execute(conn, "admin/delete_event", event_id=event_id)
+            return {"event_id": event_id, "result": "deleted"}
+        db.execute(conn, "admin/update_event_status", status=OFFLINE, reason=None, event_id=event_id)
+    return {"event_id": event_id, "result": "offline"}
+
+
 @router.put("/api/merchant/events/{event_id}")
 def merchant_update_event(event_id: int, body: EventBody, user: dict = Depends(require_role(MERCHANT))):
     """修改自己的活動與優惠；修改後回到「待審核」，管理員重新通過才會再公開。已下架的不能修改。"""

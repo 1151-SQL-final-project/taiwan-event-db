@@ -70,3 +70,30 @@ def update_my_name(body: NameBody, user: dict = Depends(current_user)):
     with db.connect() as conn:
         db.execute(conn, "update_user_name", name=name, user_id=user["UserID"])
         return db.run(conn, "user_by_id", user_id=user["UserID"])[0]
+
+
+# 登入頁的一鍵示範帳號：改了密碼大家就不能登入，所以不開放修改
+DEMO_EMAILS = {"student@example.com", "merchant@example.com", "admin@example.com"}
+
+
+class PasswordBody(BaseModel):
+    old_password: str
+    new_password: str
+
+
+@router.put("/api/me/password")
+def update_my_password(body: PasswordBody, user: dict = Depends(current_user)):
+    """修改密碼：要先輸入目前的密碼。密碼錯回 400（401 會讓網頁登出）。"""
+    if user["UserEmail"] in DEMO_EMAILS:
+        raise HTTPException(400, "示範帳號不能修改密碼")
+    if not 8 <= len(body.new_password) <= 128:
+        raise HTTPException(400, "新密碼要 8 到 128 個字")
+    with db.connect() as conn:
+        rows = db.run(conn, "user_by_email", email=user["UserEmail"])
+        if not rows or not security.verify_password(body.old_password, rows[0]["UserPasswordHash"]):
+            raise HTTPException(400, "目前的密碼不正確")
+        if body.old_password == body.new_password:
+            raise HTTPException(400, "新密碼不能和目前的密碼相同")
+        db.execute(conn, "update_user_password", password_hash=security.hash_password(body.new_password),
+                   user_id=user["UserID"])
+    return {"ok": True}

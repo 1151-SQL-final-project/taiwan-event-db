@@ -38,6 +38,7 @@
 | `user_by_id.sql` | 目前登入的使用者（含角色） | `user_id` |
 | `insert_user.sql` | 註冊 | `name`, `email`, `password_hash`, `role` |
 | `update_user_name.sql` | 修改名稱（暱稱／商家名稱） | `name`, `user_id` |
+| `update_user_password.sql` | 修改密碼（存雜湊值） | `password_hash`, `user_id` |
 | `list_saves.sql` | 我的收藏 | `user_id` |
 | `insert_save.sql` | 收藏 | `user_id`, `event_id` |
 | `delete_save.sql` | 取消收藏 | `user_id`, `event_id` |

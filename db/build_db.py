@@ -222,7 +222,7 @@ QUERY_NAMES = {
     "stats_events_by_category": "統計_各類別活動數", "popular_saves": "統計_熱門收藏排行",
     "early_bird_ending_soon": "提醒_早鳥即將截止", "save_reminders": "提醒_收藏優惠即將截止",
     "sale_starting_soon": "提醒_即將開賣", "save_sale_reminders": "提醒_收藏活動即將開賣",
-    "insert_user": "新增_使用者", "update_user_name": "修改_使用者名稱", "insert_save": "新增_收藏", "delete_save": "刪除_收藏",
+    "insert_user": "新增_使用者", "update_user_name": "修改_使用者名稱", "update_user_password": "修改_使用者密碼", "insert_save": "新增_收藏", "delete_save": "刪除_收藏",
     "insert_venue": "新增_場館", "insert_discount": "新增_優惠",
     "merchant/list_my_events": "商家_我的活動", "merchant/insert_event": "商家_上架活動",
     "merchant/update_event": "商家_修改活動", "merchant/update_show_times": "商家_修改場次", "merchant/delete_event_discounts": "商家_清除活動優惠",
