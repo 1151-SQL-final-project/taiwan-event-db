@@ -1,15 +1,16 @@
 """商家後台：場館、上架與修改活動（含優惠）、上傳活動圖片、送出前的重複檢查。"""
 import datetime as dt
 import uuid
+from typing import Annotated
 
 import pyodbc
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from pydantic import BaseModel
 
 import db
 import similar
-from common import (ADMIN, IMAGE_TYPES, LISTED, MERCHANT, OFFLINE, PENDING, UPLOAD_DIR, UPLOAD_MAX_BYTES,
-                    access_error_message, auto_offline, day_start, require_role)
+from common import (ADMIN, IMAGE_TYPES, LISTED, MAX_ID, MERCHANT, OFFLINE, PENDING, UPLOAD_DIR,
+                    UPLOAD_MAX_BYTES, access_error_message, auto_offline, day_start, require_role)
 
 router = APIRouter()
 
@@ -213,7 +214,8 @@ def merchant_summary(user: dict = Depends(require_role(MERCHANT))):
 
 
 @router.get("/api/merchant/venue-events")
-def merchant_venue_events(venue_id: int, start_date: dt.date, end_date: dt.date, event_id: int = 0,
+def merchant_venue_events(venue_id: Annotated[int, Query(ge=1, le=MAX_ID)], start_date: dt.date, end_date: dt.date,
+                          event_id: int = Query(default=0, ge=0, le=MAX_ID),
                           _user: dict = Depends(require_role(MERCHANT))):
     """上架表單選好場館和日期後，列出同場館、日期重疊的已上架活動（避免撞期）。"""
     if end_date < start_date:
@@ -261,7 +263,7 @@ def merchant_create_event(body: EventBody, user: dict = Depends(require_role(MER
 
 
 @router.delete("/api/merchant/events/{event_id}")
-def merchant_remove_event(event_id: int, user: dict = Depends(require_role(MERCHANT))):
+def merchant_remove_event(event_id: int = Path(ge=1, le=MAX_ID), user: dict = Depends(require_role(MERCHANT))):
     """商家撤掉自己的活動：上架中 → 已下架；待審核、已退回沒人收藏就刪除，有人收藏改成已下架（收藏紀錄留著）。"""
     with db.connect() as conn:
         mine = db.run(conn, "merchant/list_my_events", organizer_id=user["UserID"])
@@ -278,7 +280,8 @@ def merchant_remove_event(event_id: int, user: dict = Depends(require_role(MERCH
 
 
 @router.put("/api/merchant/events/{event_id}")
-def merchant_update_event(event_id: int, body: EventBody, user: dict = Depends(require_role(MERCHANT))):
+def merchant_update_event(body: EventBody, event_id: int = Path(ge=1, le=MAX_ID),
+                          user: dict = Depends(require_role(MERCHANT))):
     """修改自己的活動與優惠；修改後回到「待審核」，管理員重新通過才會再公開。已下架的不能修改。"""
     with db.connect() as conn:
         rows = db.run(conn, "event_detail", event_id=event_id)  # 先看能不能改，再檢查內容

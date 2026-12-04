@@ -16,6 +16,8 @@ routes/ 依功能分檔：public（不用登入）、auth（註冊登入）、sa
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -43,6 +45,14 @@ app = FastAPI(title="探點 API", lifespan=lifespan)
 @app.exception_handler(db.DatabaseNotFound)
 def database_not_found(_request, exc):
     return JSONResponse(status_code=503, content={"detail": str(exc)})
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request, exc):
+    """網址裡的編號不合理（太大、不是數字）當成找不到，其他照 FastAPI 原本的 422。"""
+    if any(e["loc"][0] == "path" for e in exc.errors()):
+        return JSONResponse(status_code=404, content={"detail": "找不到這筆資料"})
+    return await request_validation_exception_handler(request, exc)
 
 
 for module in (public, auth, saves, merchant, admin):

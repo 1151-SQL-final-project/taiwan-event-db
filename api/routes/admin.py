@@ -1,12 +1,13 @@
 """管理員後台：活動清單、審核面板、重複提醒、改變審核狀態（通過、退回、違規下架、重新上架）。"""
 import datetime as dt
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import BaseModel, Field
 
 import db
 import similar
-from common import ADMIN, LISTED, OFFLINE, PENDING, REJECTED, STATUSES, auto_offline, load_event, require_role
+from common import (ADMIN, LISTED, MAX_ID, OFFLINE, PENDING, REJECTED, STATUSES, auto_offline, day_start,
+                    like_pattern, load_event, require_role)
 
 router = APIRouter()
 
@@ -29,12 +30,21 @@ ALLOWED_CHANGES = {
 def admin_events(
     status: str | None = None,
     keyword: str | None = None,
+    category_id: int | None = Query(default=None, ge=1, le=MAX_ID),
+    city_id: int | None = Query(default=None, ge=1, le=MAX_ID),
+    source: str | None = Query(default=None, pattern="^(merchant|other)$"),
+    date_from: dt.date | None = Query(default=None, ge=dt.date(1900, 1, 1)),
+    date_to: dt.date | None = Query(default=None, ge=dt.date(1900, 1, 1)),
+    sort: str = Query(default="new", pattern="^(new|start|end)$"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=30, ge=1, le=200),
     _user: dict = Depends(require_role(ADMIN)),
 ):
-    """所有活動，可依審核狀態、關鍵字篩選；待審核的最早送出的排前面，其他最新的排前面。
+    """所有活動，可依審核狀態、關鍵字、類別、縣市、來源（商家上架／其他）、日期篩選。
+    排序 sort：new 最新的排前面（只看待審核時，最早送出的排前面）；start 開始日早的排前面；end 結束日早的排前面。
     打開後台時先執行自動下架，回傳 auto_offlined 是這次下架的筆數。"""
+    if date_from and date_to and date_from > date_to:
+        raise HTTPException(400, "開始日期不能晚於結束日期")
     sql, _ = db.load_sql("admin/list_events")
     conditions, params = [], []
     if status:
@@ -44,10 +54,25 @@ def admin_events(
         params.append(status)
     if keyword:
         conditions.append("(e.EventTitle LIKE ? OR u.UserName LIKE ?)")
-        params += [f"%{keyword}%", f"%{keyword}%"]
+        params += [like_pattern(keyword)] * 2
+    if category_id is not None:
+        conditions.append("e.EventCategory_FK = ?")
+        params.append(category_id)
+    if city_id is not None:
+        conditions.append("v.VenueCity_FK = ?")
+        params.append(city_id)
+    if source:
+        conditions.append("u.UserRole = '商家'" if source == "merchant" else "u.UserRole <> '商家'")
+    if date_from:
+        conditions.append("e.EventEndDate >= ?")
+        params.append(day_start(date_from))
+    if date_to:
+        conditions.append("e.EventStartDate <= ?")
+        params.append(dt.datetime.combine(date_to, dt.time.max))
     if conditions:
         sql += " WHERE " + " AND ".join(conditions)
-    sql += " ORDER BY e.EventID" if status == PENDING else " ORDER BY e.EventID DESC"
+    newest = "e.EventID" if status == PENDING else "e.EventID DESC"
+    sql += " ORDER BY " + {"new": newest, "start": "e.EventStartDate, e.EventID", "end": "e.EventEndDate, e.EventID"}[sort]
     with db.connect() as conn:
         offlined = auto_offline(conn)
         rows = db.query(conn, sql, params)
@@ -58,6 +83,14 @@ def admin_events(
                 item["Similar"] = find_similar_events(conn, item["EventID"])
     return {"total": len(rows), "page": page, "page_size": page_size, "auto_offlined": offlined,
             "counts": {s: counts.get(s, 0) for s in STATUSES}, "items": items}
+
+
+@router.get("/api/admin/stats")
+def admin_stats(_user: dict = Depends(require_role(ADMIN))):
+    """數據頁的管理員區塊：各審核狀態的活動數、各縣市上架中的活動數。"""
+    with db.connect() as conn:
+        return {"statuses": db.run(conn, "admin/stats_events_by_status"),
+                "cities": db.run(conn, "stats_events_by_city")}
 
 
 def find_similar_events(conn, event_id: int) -> list[dict]:
@@ -72,14 +105,14 @@ def find_similar_events(conn, event_id: int) -> list[dict]:
 
 
 @router.get("/api/admin/events/{event_id}/similar")
-def admin_similar_events(event_id: int, _user: dict = Depends(require_role(ADMIN))):
+def admin_similar_events(event_id: int = Path(ge=1, le=MAX_ID), _user: dict = Depends(require_role(ADMIN))):
     """可能重複上架的活動（名稱相似、日期重疊，加上同場館或同縣市），最多 5 筆。"""
     with db.connect() as conn:
         return find_similar_events(conn, event_id)
 
 
 @router.get("/api/admin/events/{event_id}/review")
-def admin_review_event(event_id: int, _user: dict = Depends(require_role(ADMIN))):
+def admin_review_event(event_id: int = Path(ge=1, le=MAX_ID), _user: dict = Depends(require_role(ADMIN))):
     """審核畫面一次要的資料：活動詳情（含優惠）、可能重複的活動（待審核才查）、上架者其他活動各狀態的場數。"""
     with db.connect() as conn:
         event = load_event(conn, event_id)
@@ -92,7 +125,7 @@ def admin_review_event(event_id: int, _user: dict = Depends(require_role(ADMIN))
 
 
 @router.post("/api/admin/events/{event_id}/status")
-def admin_set_status(event_id: int, body: StatusBody, _user: dict = Depends(require_role(ADMIN))):
+def admin_set_status(body: StatusBody, event_id: int = Path(ge=1, le=MAX_ID), _user: dict = Depends(require_role(ADMIN))):
     """審核（待審核 → 上架中／已退回）、違規下架（上架中 → 已下架）、重新上架（已下架 → 上架中）。
     退回時要附上理由（reason），商家在後台看得到；其他狀態不記理由。"""
     if body.status not in STATUSES:

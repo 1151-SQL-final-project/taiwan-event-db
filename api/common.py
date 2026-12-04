@@ -61,6 +61,15 @@ def google_maps_url(query: str) -> str:
     return "https://www.google.com/maps/search/?api=1&query=" + urllib.parse.quote(query)
 
 
+MAX_ID = 2**31 - 1  # Access 長整數上限，超過會讓查詢失敗
+
+
+def like_pattern(word: str) -> str:
+    """關鍵字轉成 LIKE 樣式：[ % _ 當一般文字，「台」和「臺」視為同一個字。"""
+    chars = {"[": "[[]", "%": "[%]", "_": "[_]", "台": "[台臺]", "臺": "[台臺]"}
+    return "%" + "".join(chars.get(ch, ch) for ch in word) + "%"
+
+
 def day_start(value: dt.date | None) -> dt.datetime | None:
     return dt.datetime.combine(value, dt.time.min) if value else None
 

@@ -1,11 +1,13 @@
 """不用登入的 API：系統狀態、選單資料、活動搜尋與詳情、數據、即將開賣與早鳥即將截止。"""
 import datetime as dt
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from pydantic import Field
 
 import db
-from common import (ADMIN, CATEGORY_GROUPS, LISTED, REGIONS, REJECT_REASONS, STATUSES, day_start, load_event,
-                    optional_user)
+from common import (ADMIN, CATEGORY_GROUPS, LISTED, MAX_ID, REGIONS, REJECT_REASONS, STATUSES, day_start,
+                    like_pattern, load_event, optional_user)
 
 router = APIRouter()
 
@@ -40,12 +42,12 @@ def options():
 @router.get("/api/events")
 def search_events(
     region: str | None = None,
-    city_id: int | None = None,
-    date_from: dt.date | None = None,
-    date_to: dt.date | None = None,
-    category_id: int | None = None,
+    city_id: int | None = Query(default=None, ge=1, le=MAX_ID),
+    date_from: dt.date | None = Query(default=None, ge=dt.date(1900, 1, 1)),
+    date_to: dt.date | None = Query(default=None, ge=dt.date(1900, 1, 1)),
+    category_id: int | None = Query(default=None, ge=1, le=MAX_ID),
     category_group: str | None = None,
-    discount_type_id: list[int] | None = Query(default=None),
+    discount_type_id: list[Annotated[int, Field(ge=1, le=MAX_ID)]] | None = Query(default=None),
     keyword: str | None = None,
     free_only: bool = False,
     phase: str | None = Query(default=None, pattern="^(ongoing|upcoming|early_bird)$"),
@@ -102,7 +104,7 @@ def search_events(
         params.extend(discount_type_id)
     for word in (keyword or "").split()[:10]:  # 空格分開的每個詞都要出現在名稱或場館
         conditions.append("(e.EventTitle LIKE ? OR v.VenueName LIKE ?)")
-        params += [f"%{word}%", f"%{word}%"]
+        params += [like_pattern(word)] * 2
     if free_only:
         conditions.append("e.EventOriginalPrice = 0")
     if phase == "ongoing":
@@ -134,7 +136,7 @@ def search_events(
 
 
 @router.get("/api/events/{event_id}")
-def event_detail(event_id: int, user: dict | None = Depends(optional_user)):
+def event_detail(event_id: int = Path(ge=1, le=MAX_ID), user: dict | None = Depends(optional_user)):
     """一般人只看得到上架中的活動；上架的商家和管理員可以看任何狀態（審核前預覽）。"""
     with db.connect() as conn:
         event = load_event(conn, event_id)

@@ -1,6 +1,8 @@
 """註冊、登入、目前登入的帳號（修改名稱）。"""
+import time
+
 import pyodbc
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 import db
@@ -15,6 +17,11 @@ class RegisterBody(BaseModel):
     email: str = Field(min_length=3, max_length=50)
     password: str = Field(min_length=8, max_length=128)
     role: str = USER
+
+
+# 同一台電腦對同一個帳號，5 分鐘內密碼錯 10 次就先擋住。記在記憶體，重開後端會歸零
+LOGIN_MAX_FAILURES, LOGIN_WINDOW_SECONDS = 10, 300
+_failures: dict[tuple[str, str], list[float]] = {}
 
 
 class LoginBody(BaseModel):
@@ -43,11 +50,21 @@ def register(body: RegisterBody):
 
 
 @router.post("/api/auth/login")
-def login(body: LoginBody):
+def login(body: LoginBody, request: Request):
+    email = body.email.strip().lower()
+    key = (request.client.host if request.client else "", email)
+    now = time.monotonic()
+    for k in [k for k, times in _failures.items() if now - times[-1] > LOGIN_WINDOW_SECONDS]:
+        del _failures[k]  # 清掉過期的紀錄，不會一直變大
+    recent = [t for t in _failures.get(key, []) if now - t <= LOGIN_WINDOW_SECONDS]
+    if len(recent) >= LOGIN_MAX_FAILURES:
+        raise HTTPException(429, "密碼錯誤太多次，請 5 分鐘後再試")
     with db.connect() as conn:
-        rows = db.run(conn, "user_by_email", email=body.email.strip().lower())
+        rows = db.run(conn, "user_by_email", email=email)
     if not rows or not security.verify_password(body.password, rows[0]["UserPasswordHash"]):
+        _failures[key] = [*recent, now]
         raise HTTPException(401, "信箱或密碼錯誤")
+    _failures.pop(key, None)
     user = rows[0]
     return {"token": security.make_token(user["UserID"]), "user_id": user["UserID"], "role": user["UserRole"]}
 

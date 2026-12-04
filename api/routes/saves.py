@@ -1,9 +1,9 @@
 """使用者的收藏：收藏清單、優惠截止與開賣提醒、加入與取消收藏。"""
 import pyodbc
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 
 import db
-from common import LISTED, USER, require_role
+from common import LISTED, MAX_ID, USER, require_role
 
 router = APIRouter()
 
@@ -29,7 +29,7 @@ def save_sale_reminders(days: int = Query(default=14, ge=1, le=90), user: dict =
 
 
 @router.post("/api/saves/{event_id}", status_code=201)
-def add_save(event_id: int, user: dict = Depends(require_role(USER))):
+def add_save(event_id: int = Path(ge=1, le=MAX_ID), user: dict = Depends(require_role(USER))):
     with db.connect() as conn:
         event = db.run(conn, "event_detail", event_id=event_id)
         if not event or event[0]["EventStatus"] != LISTED:
@@ -42,7 +42,7 @@ def add_save(event_id: int, user: dict = Depends(require_role(USER))):
 
 
 @router.delete("/api/saves/{event_id}")
-def remove_save(event_id: int, user: dict = Depends(require_role(USER))):
+def remove_save(event_id: int = Path(ge=1, le=MAX_ID), user: dict = Depends(require_role(USER))):
     with db.connect() as conn:
         db.execute(conn, "delete_save", user_id=user["UserID"], event_id=event_id)
     return {"saved": False}
