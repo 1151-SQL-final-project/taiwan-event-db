@@ -413,6 +413,43 @@ def run():
     check("示範帳號不能改密碼", change("test1234", "newpass12", merchant) == 400)
     check("沒登入不能改密碼", change("a", "newpass12", None) == 401)
 
+    print("【搜尋的特殊字元、台／臺、太大的編號】")
+    total = search()["total"]
+    for word in ("[", "%", "_"):
+        status, data = api("GET", "/api/events?keyword=" + urllib.parse.quote(word))
+        check(f"搜尋 {word} 當一般文字，不會出錯也不會列出全部", status == 200 and data["total"] < total)
+        status, data = api("GET", "/api/admin/events?keyword=" + urllib.parse.quote(word), token=admin)
+        check(f"活動管理搜尋 {word} 不會出錯", status == 200)
+    check("搜尋「台北」和「臺北」結果一樣", search(keyword="台北")["total"] == search(keyword="臺北")["total"])
+    check("編號太大回傳 404，不是 500", api("GET", "/api/events/99999999999")[0] == 404
+          and api("GET", "/api/admin/events/99999999999/review", token=admin)[0] == 404
+          and api("POST", "/api/saves/99999999999", token=student)[0] == 404)
+    check("縣市編號太大、年份太小回傳 422，不是 500", api("GET", "/api/events?city_id=99999999999")[0] == 422
+          and api("GET", "/api/events?date_from=0002-01-01")[0] == 422)
+
+    print("【活動管理的篩選、管理員統計】")
+    get = lambda q: api("GET", "/api/admin/events?page_size=200&" + q, token=admin)
+    status, data = get("source=merchant")
+    check("依來源篩選：只有商家上架的", status == 200 and data["items"] and all(e["OrganizerRole"] == "商家" for e in data["items"]))
+    sample = data["items"][0]
+    city = next(c for c in api("GET", "/api/options")[1]["cities"] if c["CityName"] == sample["CityName"])
+    check("依縣市篩選", all(e["CityName"] == sample["CityName"] for e in get(f"city_id={city['CityID']}")[1]["items"]))
+    category = next(c for c in api("GET", "/api/options")[1]["categories"] if c["CategoryName"] == sample["CategoryName"])
+    check("依類別篩選", all(e["CategoryName"] == sample["CategoryName"] for e in get(f"category_id={category['CategoryID']}")[1]["items"]))
+    starts = [e["EventStartDate"] for e in get("sort=start")[1]["items"]]
+    check("依開始日排序", starts == sorted(starts))
+    today = dt.date.today().isoformat()
+    check("依日期篩選", all(e["EventStartDate"][:10] <= today <= e["EventEndDate"][:10] for e in get(f"date_from={today}&date_to={today}")[1]["items"]))
+    check("日期順序錯誤回傳 400", get("date_from=2026-12-31&date_to=2026-12-01")[0] == 400)
+    status, data = api("GET", "/api/admin/stats", token=admin)
+    check("管理員統計有各審核狀態和各縣市", status == 200 and data["statuses"] and data["cities"])
+    check("商家不能看管理員統計", api("GET", "/api/admin/stats", token=merchant)[0] == 403)
+
+    print("【密碼錯太多次】")
+    wrong = [api("POST", "/api/auth/login", {"email": "nobody@example.com", "password": "x"})[0] for _ in range(11)]
+    check("同一個帳號錯 10 次後回傳 429", wrong == [401] * 10 + [429], str(wrong[-2:]))
+    check("不影響其他帳號登入", bool(login("student@example.com")))
+
     print("【各審核狀態場數】")
     status, data = api("GET", "/api/admin/events?page_size=1", token=admin)
     check("活動管理的狀態分頁有各審核狀態場數（GROUP BY），加起來等於全部",
