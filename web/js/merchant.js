@@ -43,7 +43,7 @@ async function viewMerchant() {
       <span class="publish-arrow" aria-hidden="true">→</span>
     </a>
     ${counts["已退回"] ? `<button type="button" class="m-alert">
-      <span class="m-alert-text"><b>⚠ 有 ${counts["已退回"]} 場活動被退回</b><span>修改後可以重新送審</span></span></button>` : ""}
+      <span class="m-alert-text"><b>${icon("alert")} 有 ${counts["已退回"]} 場活動被退回</b><span>修改後可以重新送審</span></span></button>` : ""}
     <h2 class="list-bar">我的活動</h2>
     <div class="m-overview">
       <button type="button" class="card m-stat m-pick" data-status="${MERCHANT_ALL}" ${pick(MERCHANT_ALL)}>
@@ -51,7 +51,7 @@ async function viewMerchant() {
         <span class="m-stat-value" id="m-total">${total.toLocaleString("zh-TW")} <small>場</small></span></button>
       ${top ? `<a class="card m-stat m-top-link" id="m-top" href="#/event/${top.EventID}"><span class="m-stat-label">最多收藏</span>
         <span class="m-top-title">${esc(top.EventTitle)}</span>
-        <span class="m-top-count">☆ ${top.SaveCount.toLocaleString("zh-TW")} 人收藏</span></a>`
+        <span class="m-top-count">${icon("star")} ${top.SaveCount.toLocaleString("zh-TW")} 人收藏</span></a>`
         : `<div class="card m-stat" id="m-top"><span class="m-stat-label">最多收藏</span>
         <span class="m-top-empty">上架中的活動還沒有人收藏</span></div>`}
     </div>
@@ -154,9 +154,9 @@ function merchantCard(e) {
         ${e.EarlyBirdEnd ? `<span class="tag tag-deal">早鳥 ${esc(fmtDay(e.EarlyBirdEnd))} 截止</span>` : ""}</div>
       <h3><a href="#/event/${e.EventID}">${esc(e.EventTitle)}</a></h3>
       <div class="event-meta">
-        <div>📅 ${fmtRange(e.EventStartDate, e.EventEndDate)}</div>
-        <div>📍 ${esc(`${e.CityName}・${e.VenueName}`)}</div>
-        <div>☆ ${e.SaveCount} 人收藏・優惠 ${e.DiscountCount} 筆</div>
+        <div>${icon("calendar")} ${fmtRange(e.EventStartDate, e.EventEndDate)}</div>
+        <div>${icon("pin")} ${esc(`${e.CityName}・${e.VenueName}`)}</div>
+        <div>${icon("star")} ${e.SaveCount} 人收藏・優惠 ${e.DiscountCount} 筆</div>
       </div>
       ${shownStatus(e) === "違規下架" ? `<div class="reject-note small">下架理由：${esc(e.EventRejectReason)}</div>` : ""}
       <div class="price-row">
@@ -569,7 +569,7 @@ function showSimilarWarning(form, list, key) {
   const box = document.getElementById("similar-warn");
   const likely = list.some((s) => s.Level === "很可能重複");
   box.innerHTML = `<div class="dup-warn ${likely ? "likely" : ""}" role="alert">
-    <b>⚠ 系統裡已經有 ${list.length} 場${likely ? "很可能重複" : "相似"}的活動</b>，請確認不是重複上架（重複的活動會被管理員退回）：
+    <b>${icon("alert")} 系統裡已經有 ${list.length} 場${likely ? "很可能重複" : "相似"}的活動</b>，請確認不是重複上架（重複的活動會被管理員退回）：
     ${similarList(list)}
     <div class="filter-actions">
       <button type="button" class="btn-text" id="similar-back">回去修改</button>

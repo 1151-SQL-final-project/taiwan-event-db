@@ -102,7 +102,7 @@ document.addEventListener("error", (ev) => {
   } else if (img.dataset.cover !== undefined) img.parentElement.remove();
 }, true);
 
-// 活動卡片：整張是活動頁的連結；右上角的 ☆ 直接收藏（沒登入和使用者才有，商家、管理員不能收藏）
+// 活動卡片：整張是活動頁的連結；右上角的星號直接收藏（沒登入和使用者才有，商家、管理員不能收藏）
 function eventCard(e) {
   const p = priceView(e.EventOriginalPrice, e.EventURL, e.StudentPrice, e.EarlyBirdPrice);
   return `<article class="card event-card">
@@ -112,8 +112,8 @@ function eventCard(e) {
       <div><span class="tag">${esc(e.CategoryName)}</span> ${p.tag} ${saleTag(e.EventSaleStartDate)}</div>
       <h3>${esc(e.EventTitle)}</h3>
       <div class="event-meta">
-        <div>📅 ${fmtRange(e.EventStartDate, e.EventEndDate)}</div>
-        <div>📍 ${esc(`${e.CityName}・${e.VenueName}`)}</div>
+        <div>${icon("calendar")} ${fmtRange(e.EventStartDate, e.EventEndDate)}</div>
+        <div>${icon("pin")} ${esc(`${e.CityName}・${e.VenueName}`)}</div>
       </div>
       <div class="price-row">
         <span class="price ${p.muted ? "muted" : ""}">${esc(p.main)}</span>${oldPrice(p)}
@@ -128,9 +128,9 @@ const canSave = () => !me || me.UserRole === "使用者";
 function saveStar(e) {
   const saved = savedIds.has(e.EventID);
   return `<button type="button" class="card-save" data-save="${e.EventID}" aria-pressed="${saved}"
-    aria-label="${saved ? "取消收藏" : "收藏"}「${esc(e.EventTitle)}」" title="${saved ? "取消收藏" : "收藏"}">${saved ? "★" : "☆"}</button>`;
+    aria-label="${saved ? "取消收藏" : "收藏"}「${esc(e.EventTitle)}」" title="${saved ? "取消收藏" : "收藏"}">${icon("star")}</button>`;
 }
-// 卡片的 ☆：沒登入就先到登入頁，登入後回到原本的頁面
+// 卡片的星號：沒登入就先到登入頁，登入後回到原本的頁面
 document.addEventListener("click", async (ev) => {
   const button = ev.target.closest("[data-save]");
   if (!button) return;
@@ -141,7 +141,6 @@ document.addEventListener("click", async (ev) => {
   try {
     const saved = await setSaved(id, !savedIds.has(id));
     document.querySelectorAll(`[data-save="${id}"]`).forEach((b) => {
-      b.textContent = saved ? "★" : "☆";
       b.setAttribute("aria-pressed", saved);
       b.title = saved ? "取消收藏" : "收藏";
       b.setAttribute("aria-label", b.getAttribute("aria-label").replace(/^(取消收藏|收藏)/, saved ? "取消收藏" : "收藏"));
@@ -175,7 +174,7 @@ function renderStrip(id, title, note, list, item) {
 // 即將開賣：熱門演唱會一開賣就賣完，提早告訴使用者開賣時間
 async function loadSaleSoon() {
   const list = await api("/api/sales/upcoming?days=14").catch(() => []);
-  renderStrip("sale-soon", "🎫 即將開賣", `14 天內開賣・共 ${list.length} 場`, list, (e) => `
+  renderStrip("sale-soon", `${icon("ticket")} 即將開賣`, `14 天內開賣・共 ${list.length} 場`, list, (e) => `
       <a class="card strip-item" href="#/event/${e.EventID}">
         <span class="tag tag-sale">${e.DaysLeft === 0 ? "今天" : `${e.DaysLeft} 天後`} ${esc(fmtTime(e.EventSaleStartDate).split(" ")[1])} 開賣</span>
         <b class="strip-title">${esc(e.EventTitle)}</b>
@@ -185,7 +184,7 @@ async function loadSaleSoon() {
 
 async function loadEarlyBird() {
   const list = await api("/api/discounts/early-bird?days=14").catch(() => []);
-  renderStrip("early-bird", "⏰ 早鳥即將截止", `14 天內截止・共 ${list.length} 場`, list, (d) => `
+  renderStrip("early-bird", `${icon("clock")} 早鳥即將截止`, `14 天內截止・共 ${list.length} 場`, list, (d) => `
       <a class="card strip-item" href="#/event/${d.EventID}">
         <span class="tag tag-warn">${d.DaysLeft === 0 ? `今天${clock(d.DiscountEndDate) ? ` ${clock(d.DiscountEndDate)}` : ""}截止` : `剩 ${d.DaysLeft} 天`}</span>
         <b class="strip-title">${esc(d.EventTitle)}</b>

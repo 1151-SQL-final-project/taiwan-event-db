@@ -12,6 +12,20 @@ const toDate = (iso) => (iso ? new Date(iso.slice(0, 19)) : null);
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const money = (n) => `NT$${Number(n).toLocaleString("zh-TW")}`;
 
+// 圖示：線條 SVG，顏色跟著文字（currentColor），取代 emoji（各系統的 emoji 樣式不同）。
+// 圖形大多取自 Lucide（https://lucide.dev，ISC 授權）；store 是依同樣線條風格自己畫的簡化版
+const ICONS = {
+  calendar: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  pin: '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+  ticket: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2M13 17v2M13 11v2"/>',
+  clock: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3 2 6M22 6l-3-3M6.38 18.7 4 21M17.64 18.67 20 21"/>',
+  store: '<path d="M3 9.5 4.5 4h15L21 9.5"/><path d="M3 9.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12.5V20h14v-7.5"/><path d="M10 20v-4h4v4"/>',
+  alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>',
+  star: '<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+};
+const icon = (name) => `<svg class="icon icon-${name}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+
 function fmtDay(iso, withYear = false) {
   const d = toDate(iso);
   if (!d) return "";
@@ -25,7 +39,7 @@ function fmtTime(iso) {
 }
 // 還沒開賣：有開賣時間而且還沒到
 const notOnSale = (iso) => !!iso && toDate(iso) > new Date();
-const saleTag = (iso) => (notOnSale(iso) ? `<span class="tag tag-sale">🎫 ${esc(fmtTime(iso))} 開賣</span>` : "");
+const saleTag = (iso) => (notOnSale(iso) ? `<span class="tag tag-sale">${icon("ticket")} ${esc(fmtTime(iso))} 開賣</span>` : "");
 function fmtRange(start, end) {
   return ymd(toDate(start)) === ymd(toDate(end)) ? fmtDay(start) : `${fmtDay(start)} – ${fmtDay(end)}`;
 }

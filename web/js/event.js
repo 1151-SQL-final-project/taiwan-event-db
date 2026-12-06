@@ -38,8 +38,8 @@ async function viewEvent(id) {
           ${e.EventImageURL ? `<div class="detail-cover"><img src="${esc(e.EventImageURL)}" alt="${esc(e.EventTitle)} 主視覺" referrerpolicy="no-referrer" data-cover></div>` : ""}
           <div class="tags"><span class="tag">${esc(e.CategoryName)}</span><span class="tag">${esc(e.CategoryGroup)}</span>${p.tag}</div>
           <h1>${esc(e.EventTitle)}</h1>
-          ${e.OrganizerRole === "商家" ? `<div class="muted">🏪 商家：${esc(e.OrganizerName)}</div>` : ""}
-          <div class="muted">📅 ${fmtDay(e.EventStartDate, true)}${ymd(toDate(e.EventStartDate)) === ymd(toDate(e.EventEndDate)) ? "" : ` – ${fmtDay(e.EventEndDate, true)}`}</div>
+          ${e.OrganizerRole === "商家" ? `<div class="muted">${icon("store")} 商家：${esc(e.OrganizerName)}</div>` : ""}
+          <div class="muted">${icon("calendar")} ${fmtDay(e.EventStartDate, true)}${ymd(toDate(e.EventStartDate)) === ymd(toDate(e.EventEndDate)) ? "" : ` – ${fmtDay(e.EventEndDate, true)}`}</div>
         </section>
         ${sessionsPanel(e.EventShowTimes)}
         <section class="card panel">
@@ -60,10 +60,10 @@ async function viewEvent(id) {
           <div><span class="price-big ${p.muted ? "muted" : ""}">${esc(p.main)}</span>
             ${p.old ? `<span class="price-old">原價 ${esc(p.old)}</span>` : ""}</div>
           ${e.EventSaleStartDate ? `<div class="sale-info ${notOnSale(e.EventSaleStartDate) ? "upcoming" : ""}">
-            ${notOnSale(e.EventSaleStartDate) ? `🎫 <b>${esc(fmtTime(e.EventSaleStartDate))} 開賣</b>
+            ${notOnSale(e.EventSaleStartDate) ? `${icon("ticket")} <b>${esc(fmtTime(e.EventSaleStartDate))} 開賣</b>
               <div class="small">${saleCountdown(e.EventSaleStartDate)}${canSave() ? "，收藏後會在「我的收藏」提醒你" : ""}</div>`
               : `<span class="small">已開賣（${esc(fmtTime(e.EventSaleStartDate))} 起）</span>`}</div>` : ""}
-          ${canSave() && e.EventStatus === "上架中" ? `<button class="btn ${saved ? "btn-saved" : "btn-primary"}" id="save-btn">${saved ? "✓ 已收藏" : "☆ 收藏活動"}</button>` : ""}
+          ${canSave() && e.EventStatus === "上架中" ? `<button class="btn ${saved ? "btn-saved" : "btn-primary"}" id="save-btn">${saved ? `${icon("check")} 已收藏` : `${icon("star")} 收藏活動`}</button>` : ""}
           ${isOwner ? (e.EventStatus === "已下架" ? `<a class="btn btn-primary" href="#/merchant/copy/${e.EventID}">複製成新活動</a>`
             : e.EventStatus === "待審核" ? '<p class="muted small">審核中不能修改；要改請到商家後台按「撤回修改」。</p>'
             : `<a class="btn btn-primary" href="#/merchant/edit/${e.EventID}">修改活動</a>`) : ""}
@@ -133,7 +133,7 @@ function saleCountdown(iso) {
   return days > 0 ? `還有 ${days} 天 ${hours} 小時` : hours > 0 ? `還有 ${hours} 小時` : "快開賣了";
 }
 
-// 加入或取消收藏（活動頁的按鈕、卡片的 ☆ 共用），回傳現在是不是收藏中
+// 加入或取消收藏（活動頁的按鈕、卡片的星號共用），回傳現在是不是收藏中
 async function setSaved(eventId, on) {
   await api(`/api/saves/${eventId}`, { method: on ? "POST" : "DELETE" });
   on ? savedIds.add(eventId) : savedIds.delete(eventId);
@@ -148,7 +148,7 @@ async function toggleSave(eventId) {
   try {
     const saved = await setSaved(eventId, !savedIds.has(eventId));
     btn.className = `btn ${saved ? "btn-saved" : "btn-primary"} pop`;
-    btn.textContent = saved ? "✓ 已收藏" : "☆ 收藏活動";
+    btn.innerHTML = saved ? `${icon("check")} 已收藏` : `${icon("star")} 收藏活動`;
     btn.addEventListener("animationend", () => btn.classList.remove("pop"), { once: true });
   } catch (err) {
     toast(err.message);

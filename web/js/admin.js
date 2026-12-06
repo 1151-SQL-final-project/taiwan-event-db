@@ -199,7 +199,7 @@ const adminButton = (e, to, label, confirm, ctx) =>
 function similarBox(list) {
   const likely = list.some((s) => s.Level === "很可能重複");
   return `<div class="dup-warn ${likely ? "likely" : ""}" role="note">
-    <b>⚠ 偵測到 ${list.length} 場${likely ? "很可能重複" : "相似"}的活動</b>，通過前請確認是不是重複上架：
+    <b>${icon("alert")} 偵測到 ${list.length} 場${likely ? "很可能重複" : "相似"}的活動</b>，通過前請確認是不是重複上架：
     ${similarList(list)}</div>`;
 }
 

@@ -201,6 +201,15 @@ h2 { font-size: 1.15rem; }
 .price { font-weight: 700; font-size: 1.05rem; }
 .price.muted { font-weight: 400; font-size: .88rem; color: var(--text-3); }
 .price-old { color: var(--text-3); text-decoration: line-through; font-size: .88rem; }
+/* 線條圖示（core.js 的 icon()）：大小跟著字，顏色跟著文字 */
+.icon { width: 1.1em; height: 1.1em; vertical-align: -.18em; flex: none; fill: none; stroke: currentColor;
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.event-meta .icon, .detail-head .muted .icon { color: var(--text-3); }
+.card-save .icon { width: 20px; height: 20px; vertical-align: middle; }
+.card-save[aria-pressed="true"] .icon { fill: currentColor; }
+.reminder > .icon { width: 1.3em; height: 1.3em; color: var(--warn); }
+.reminder-sale > .icon { color: var(--accent-ink); }
+.strip-head h2 .icon { color: var(--brand-2); }
 .empty { padding: 40px 20px; text-align: center; color: var(--text-2); }
 .more { display: flex; justify-content: center; margin-top: 18px; }
 

@@ -22,10 +22,10 @@ async function viewSaves() {
   app.innerHTML = `
     <h1>我的收藏</h1>
     ${sales.length ? `<section style="margin-bottom: 10px">${sales.map((r) => `
-      <a class="reminder reminder-sale" href="#/event/${r.EventID}">🎫 <span><b>${r.DaysLeft === 0 ? "今天" : `${r.DaysLeft} 天後`}開賣</b>：
+      <a class="reminder reminder-sale" href="#/event/${r.EventID}">${icon("ticket")} <span><b>${r.DaysLeft === 0 ? "今天" : `${r.DaysLeft} 天後`}開賣</b>：
         ${esc(r.EventTitle)}（${esc(fmtTime(r.EventSaleStartDate))}）</span></a>`).join("")}</section>` : ""}
     ${reminders.length ? `<section style="margin-bottom: 18px">${reminders.map((r) => `
-      <a class="reminder" href="#/event/${r.EventID}">⏰ <span><b>${r.DaysLeft === 0 ? "今天" : `${r.DaysLeft} 天後`}截止</b>：
+      <a class="reminder" href="#/event/${r.EventID}">${icon("clock")} <span><b>${r.DaysLeft === 0 ? "今天" : `${r.DaysLeft} 天後`}截止</b>：
         ${esc(r.EventTitle)} 的${esc(r.DiscountTypeName)}（${money(r.DiscountPrice)}，${esc(fmtDeadline(r.DiscountEndDate))} 截止）</span></a>`).join("")}</section>` : ""}
     <section class="card">${saves.length ? saves.map((s) => `
       <div class="save-row ${s.EventStatus === "上架中" ? "" : "is-off"}">

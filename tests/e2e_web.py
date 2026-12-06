@@ -10,6 +10,7 @@
 """
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -124,7 +125,7 @@ def run(p):
     check("有優惠的卡片大字是「NT$… 起」，旁邊劃掉原價", all(" 起" in c.locator(".price").inner_text()
           for c in page.locator("#results .event-card:has(.price-old)").all()))
     page.locator("#results .card-save").first.click()
-    check("沒登入按卡片的 ☆ → 到登入頁", waited(lambda: page.wait_for_url("**/#/login", timeout=5000)))
+    check("沒登入按卡片的星號 → 到登入頁", waited(lambda: page.wait_for_url("**/#/login", timeout=5000)))
     page.goto(BASE + "/#/search?keyword=" + urllib.parse.quote("音樂會"))
     expect(page.locator("#results .event-card").first).to_be_visible(timeout=15000)
     page.reload()
@@ -268,14 +269,14 @@ def run(p):
     check("右上角顯示使用者名稱", page.locator("#nav-account").inner_text() == "測試機器人")
 
     page.locator("#save-btn").click()
-    expect(page.locator("#save-btn")).to_have_text("✓ 已收藏")
+    expect(page.locator("#save-btn")).to_have_text("已收藏")
     check("收藏成功", True)
     title = page.locator("h1").inner_text()
     detail_url = page.url
     search_state_reset(page)
     star = page.locator("#results .card-save").nth(1)
     star.click()
-    check("卡片的 ☆ 可以直接收藏", waited(lambda: expect(star).to_have_attribute("aria-pressed", "true", timeout=8000)))
+    check("卡片的星號可以直接收藏", waited(lambda: expect(star).to_have_attribute("aria-pressed", "true", timeout=8000)))
     star.click()
     check("再按一次取消收藏", waited(lambda: expect(star).to_have_attribute("aria-pressed", "false", timeout=8000)))
     page.goto(detail_url)
@@ -392,7 +393,7 @@ def run(p):
     rejected = page.locator(".m-card-rejected:visible")
     check("點退回提示列出被退回的活動：和其他活動一樣的卡片，不另外顯示退回提示", rejected.count() == 1
           and page.locator(".m-item:visible").count() == 1 and rejected.locator(".event-thumb").count() == 1
-          and "退回理由" not in rejected.inner_text() and "⚠" not in rejected.inner_text()
+          and "退回理由" not in rejected.inner_text() and rejected.locator(".icon-alert").count() == 0
           and rejected.locator("a:has-text('修改')").is_visible())
     bg = "el => getComputedStyle(el).backgroundColor"
     check("被退回的卡片顏色和退回提示相同", rejected.evaluate(bg) == alert.evaluate(bg))
@@ -414,7 +415,7 @@ def run(p):
     check("其他活動是和找活動一樣的卡片，一行三張", len(tops) >= 3 and len(set(tops[:3])) == 1, tops[:4])
     check("點上架中只列上架中的活動", cards.count() == status_num("上架中")
           and all("上架中" in t for t in cards.locator(".m-thumb .tag").all_inner_texts()))
-    saves = {c.locator("h3").inner_text(): int(c.locator(".event-meta").inner_text().split("☆ ")[1].split(" ")[0]) for c in cards.all()}
+    saves = {c.locator("h3").inner_text(): int(re.search(r"(\d+) 人收藏", c.locator(".event-meta").inner_text()).group(1)) for c in cards.all()}
     top = page.locator("#m-top")
     check("最多收藏整張卡片連到活動頁", (top.get_attribute("href") or "").startswith("#/event/"))
     check("最多收藏顯示收藏數最高的上架中活動", (top.locator(".m-top-title").inner_text() in saves
@@ -424,7 +425,7 @@ def run(p):
     camp = page.locator(".m-card:has-text('（測試）寒假天文研習營')")
     check("卡片有圖片、狀態、類別、日期、場館、票價、早鳥截止、修改", camp.locator(".event-thumb").is_visible()
           and "上架中" in camp.locator(".m-thumb .tag").inner_text() and camp.locator(".price").is_visible()
-          and "📍" in camp.locator(".event-meta").inner_text()
+          and camp.locator(".event-meta .icon-pin").count() == 1
           and camp.locator(".tag:has-text('早鳥')").count() == 1 and camp.locator("a:has-text('修改')").is_visible())
     check("清單標題不再顯示總收藏人次（每張卡片各自有收藏數）", "人次收藏" not in page.locator(".list-bar").inner_text())
     page.screenshot(path=SHOTS / "07_merchant_home.png", full_page=True)
