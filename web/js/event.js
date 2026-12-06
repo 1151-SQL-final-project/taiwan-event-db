@@ -23,7 +23,6 @@ async function viewEvent(id) {
   const valid = e.Discounts.filter((d) => d.IsValidNow);
   const lowest = (type) => { const list = valid.filter((d) => d.DiscountTypeName === type).map((d) => d.DiscountPrice); return list.length ? Math.min(...list) : null; };
   const p = priceView(e.EventOriginalPrice, e.EventURL, lowest("學生優惠"), lowest("早鳥優惠"));
-  const others = [...new Set(valid.filter((d) => !["學生優惠", "早鳥優惠"].includes(d.DiscountTypeName)).map((d) => d.DiscountTypeName.replace("優惠", "")))];
   const saved = savedIds.has(e.EventID);
   const longText = (e.EventDescription || "").length > 600;
   const isOwner = me && me.UserID === e.EventOrganizer_FK && me.UserRole === "商家";
@@ -57,10 +56,9 @@ async function viewEvent(id) {
       </div>
       <aside class="side">
         <section class="card price-box">
-          <div class="muted small">${e.EventOriginalPrice > 0 ? "全票" : "票價"}</div>
-          <div><span class="price-big ${p.muted ? "muted" : ""}">${esc(p.main)}</span></div>
-          ${p.deals.map(([who, price]) => `<div class="price-deal-big">${who}價 <b>${money(price)}</b></div>`).join("")}
-          ${others.length ? `<div class="muted small">另有${esc(others.join("、"))}優惠，見下方優惠清單</div>` : ""}
+          <div class="muted small">${p.old ? "優惠價" : "票價"}</div>
+          <div><span class="price-big ${p.muted ? "muted" : ""}">${esc(p.main)}</span>
+            ${p.old ? `<span class="price-old">原價 ${esc(p.old)}</span>` : ""}</div>
           ${e.EventSaleStartDate ? `<div class="sale-info ${notOnSale(e.EventSaleStartDate) ? "upcoming" : ""}">
             ${notOnSale(e.EventSaleStartDate) ? `🎫 <b>${esc(fmtTime(e.EventSaleStartDate))} 開賣</b>
               <div class="small">${saleCountdown(e.EventSaleStartDate)}${canSave() ? "，收藏後會在「我的收藏」提醒你" : ""}</div>`

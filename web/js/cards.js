@@ -116,7 +116,7 @@ function eventCard(e) {
         <div>📍 ${esc(`${e.CityName}・${e.VenueName}`)}</div>
       </div>
       <div class="price-row">
-        <span class="price ${p.muted ? "muted" : ""}">${esc(p.main)}</span>${dealsText(p.deals)}
+        <span class="price ${p.muted ? "muted" : ""}">${esc(p.main)}</span>${oldPrice(p)}
       </div>
     </div>
     </a>

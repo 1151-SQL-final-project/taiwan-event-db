@@ -30,19 +30,20 @@ function fmtRange(start, end) {
   return ymd(toDate(start)) === ymd(toDate(end)) ? fmtDay(start) : `${fmtDay(start)} – ${fmtDay(end)}`;
 }
 
-// 票價規則：大字一律是全票。0 = 免費、null = 資料沒有票價（不代表要收費或還沒決定，所以請使用者看官網）。
-// 學生價、早鳥價比全票便宜時另外標出來（deals）；敬老、團體價只有特定的人能用，只列在活動頁的優惠清單
+// 票價規則：0 = 免費、null = 資料沒有票價（不代表要收費或還沒決定，所以請使用者看官網）。
+// 有目前有效的學生價或早鳥價、而且比原價便宜時，大字顯示其中最低的「NT$… 起」，原價劃掉；
+// 敬老、團體價只有特定的人能用，不算進來，只列在活動頁的優惠清單
 function priceView(original, url, student = null, earlyBird = null) {
-  const deals = [["學生", student], ["早鳥", earlyBird]]
-    .filter(([, price]) => price !== null && price !== undefined && original !== 0 && (original === null || price < original));
-  const cheapest = deals.reduce((a, b) => (!a || b[1] < a[1] ? b : a), null);
-  const tag = cheapest ? `<span class="tag tag-deal">${cheapest[0]}優惠</span>` : "";
-  if (original === 0) return { main: "免費", tag: '<span class="tag tag-free">免費</span>', deals };
-  if (original === null) return { main: url ? "票價請見官網" : "票價未公布", muted: true, tag, deals };
-  return { main: money(original), tag, deals };
+  if (original === 0) return { main: "免費", tag: '<span class="tag tag-free">免費</span>' };
+  const deals = [student, earlyBird].filter((price) => price !== null && price !== undefined && (original === null || price < original));
+  if (deals.length) {
+    return { main: `${money(Math.min(...deals))} 起`, old: original !== null ? money(original) : "", tag: '<span class="tag tag-deal">有優惠</span>' };
+  }
+  if (original === null) return { main: url ? "票價請見官網" : "票價未公布", muted: true, tag: "" };
+  return { main: money(original), tag: "" };
 }
-// 卡片上的學生價、早鳥價：「學生 NT$400」
-const dealsText = (deals) => deals.map(([who, price]) => `<span class="price-deal">${who} ${money(price)}</span>`).join("");
+// 卡片上劃掉的原價
+const oldPrice = (p) => (p.old ? `<span class="price-old">${esc(p.old)}</span>` : "");
 // 優惠截止：有寫時間（例如 12:00）就顯示時間，只有日期時只顯示日期
 const fmtDeadline = (iso) => (iso.slice(11, 16) !== "00:00" ? fmtTime(iso) : fmtDay(iso));
 

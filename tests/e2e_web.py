@@ -121,7 +121,8 @@ def run(p):
           and page.locator(".quick-dates [data-quick=today]").is_visible() and page.locator(".quick-dates [data-quick=weekend]").is_visible()
           and page.locator("label.chip:has-text('學生優惠')").is_visible())
     check("卡片都有圖片或類別插圖", page.locator(".event-card").count() == page.locator(".event-card .event-thumb").count())
-    check("卡片大字是全票，不再顯示「NT$… 起」", " 起" not in " ".join(page.locator("#results .price").all_inner_texts()))
+    check("有優惠的卡片大字是「NT$… 起」，旁邊劃掉原價", all(" 起" in c.locator(".price").inner_text()
+          for c in page.locator("#results .event-card:has(.price-old)").all()))
     page.locator("#results .card-save").first.click()
     check("沒登入按卡片的 ☆ → 到登入頁", waited(lambda: page.wait_for_url("**/#/login", timeout=5000)))
     page.goto(BASE + "/#/search?keyword=" + urllib.parse.quote("音樂會"))
@@ -199,8 +200,8 @@ def run(p):
     page.wait_for_timeout(3000)
     student = count_from_heading(page)
     check("優惠篩選：學生優惠", 0 < student < total, f"{student} 場")
-    check("學生優惠的卡片都標出學生價或免費",
-          all("學生" in t or "免費" in t for t in page.locator(".event-card").all_inner_texts()[:10]))
+    check("學生優惠的卡片都標出優惠價或免費",
+          all(" 起" in t or "免費" in t for t in page.locator(".event-card .price").all_inner_texts()[:10]))
     check("勾了優惠，「只看免費」就不能勾", page.locator("[name=free_only]").is_disabled())
     page.locator("label.chip:has-text('學生優惠')").click()
 
@@ -213,7 +214,9 @@ def run(p):
 
     page.locator("#sort").select_option("price")
     page.wait_for_timeout(1500)
-    prices = page.locator(".event-card .price").all_inner_texts()[:8]
+    # 依全票排序：有優惠的卡片全票是劃掉的原價
+    prices = [(c.locator(".price-old") if c.locator(".price-old").count() else c.locator(".price")).inner_text()
+              for c in page.locator(".event-card").all()[:8]]
     nums = [int("".join(c for c in t if c.isdigit())) for t in prices if "NT$" in t]
     check("排序：價格低到高", nums == sorted(nums), " → ".join(prices[:5]))
     page.locator("#sort").select_option("date")
