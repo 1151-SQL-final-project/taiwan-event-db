@@ -23,17 +23,7 @@ SQL與資料庫設計 115-1 第二組期末專題 · 2026-10-17
 | 網路 | 第一次安裝 Python 套件時需要 | 之後可離線執行 |
 | 瀏覽器 | Edge 或 Chrome | 自動測試會用到電腦上的 Edge |
 
-## 2. 取得專題檔案
-
-請向組長（王晨嬡）索取專題的 **ZIP 壓縮檔**，解壓縮到一個**沒有中文或空格的路徑更保險**，例如 `C:\taiwan-event-db-full`。
-
-程式放在組員使用的私人 GitHub 儲存庫，沒有受邀的帳號打不開，所以不用另外到 GitHub 下載；ZIP 裡的內容和儲存庫相同。
-
-解壓後的資料夾裡應該看得到 `api`、`db`、`sql`、`web`、`README.md`、`requirements.txt` 等檔案。下文稱這個資料夾為「**專題資料夾**」。
-
-資料庫檔案（`.accdb`）不在 ZIP 裡，會在下一節由程式從已整理好的 CSV 自動產生，不需要另外下載。
-
-## 3. 安裝與第一次啟動
+## 2. 安裝與第一次啟動
 
 ### 最簡單的方式：雙擊「啟動探點.bat」
 
@@ -88,7 +78,7 @@ python -m venv .venv
 
 使用期間請不要關掉 PowerShell 視窗；要停止網站，在該視窗按 `Ctrl + C`。
 
-## 4. 測試帳號與建議操作流程
+## 3. 測試帳號與建議操作流程
 
 三種角色各有一個測試帳號，密碼都是 `test1234`；在網站右上角「登入」輸入即可。帳號與信箱都是假資料。
 
@@ -114,7 +104,7 @@ python -m venv .venv
 
 已結束的活動會**自動下架**：啟動網站或打開商家、管理員後台時，系統會把結束日期已過的活動改為「已下架」，管理員後台會跳出下架筆數。
 
-## 5. 在 Access 裡檢視資料庫
+## 4. 在 Access 裡檢視資料庫
 
 用 Access 直接打開 `db\events.accdb` 就能看到所有資料表、關聯與查詢；網站開著的時候也可以打開，兩邊用的是同一份資料。
 
@@ -143,7 +133,7 @@ python -m venv .venv
 
 之後打開 `後台.accdb` 時，黃色安全性提示列按「啟用內容」即可。商家上架與審核以網站為主，Access 後台是給管理員直接維護資料用的。
 
-## 6. 選用功能
+## 5. 選用功能
 
 以下都不是執行系統的必要步驟，供想進一步檢查時使用。請先用 `Ctrl + C` 停止網站再執行。
 
@@ -169,7 +159,7 @@ python -m venv .venv
 
 **Google Sheet 版本**：把 `data\sheets\events_flat.csv` 匯入 Google 試算表，就能用 `QUERY()` 公式查詢同樣的資料，步驟與公式見 [docs/google-sheet-query.md](google-sheet-query.md)。
 
-## 7. 常見問題
+## 6. 常見問題
 
 遇到問題時，先跑一次 `.venv\Scripts\python tools\check_env.py`，它會指出是哪一項環境不符。
 
@@ -179,14 +169,14 @@ python -m venv .venv
 | `'python' 不是內部或外部命令` | 安裝 Python 時沒勾「Add python.exe to PATH」 | 重新執行安裝程式 →「Modify」勾選，或改用 `py` 代替 `python` |
 | `Data source name not found` 或 `IM002` | Python 與 Office 位元數不同，或沒有 Access 元件 | 裝和 Office 同位元數的 Python；沒有 Access 則安裝同位元數的 Access Database Engine |
 | 執行指令時顯示「執行指令碼已停用」 | PowerShell 的執行原則限制 | 本手冊的指令都直接呼叫 `.venv\Scripts\python`，不需要「啟用」虛擬環境；照手冊指令輸入即可 |
-| 網頁顯示「找不到資料庫檔案」 | 還沒做第 3 節步驟 3 | 執行 `db\build_db.py` |
+| 網頁顯示「找不到資料庫檔案」 | 還沒做第 2 節步驟 3 | 執行 `db\build_db.py` |
 | `build_db.py` 說刪不掉舊檔、檔案正在使用 | `events.accdb` 正在 Access 裡開著，或網站還在執行 | 關掉 Access，在網站的 PowerShell 按 `Ctrl + C`，再重跑 |
 | `address already in use` 或 8000 埠被佔用 | 已經有另一個網站在用 8000 埠 | 用 `啟動探點.bat` 會自動改用其他連接埠；自己下指令的話，關掉另一個，或啟動時加 `--port 8001`，網址改成 http://127.0.0.1:8001 |
 | 網頁顯示舊的內容 | 瀏覽器快取 | 按 `Ctrl + F5` 強制重新整理 |
 | 登入後一段時間要重新登入 | 登入有效期限 7 天 | 重新登入即可 |
 | Access 後台按鈕沒反應 | VBA 被停用（檔案不在信任位置） | 按黃色提示列的「啟用內容」 |
 
-## 8. 檔案結構速查
+## 7. 檔案結構速查
 
 | 資料夾或檔案 | 內容 |
 | --- | --- |
