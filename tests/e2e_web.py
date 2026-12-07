@@ -531,7 +531,10 @@ def run(p):
     form = page.locator("#event-form")
     form.locator("[name=title]").fill("（E2E）城市光影攝影展")
     form.locator("[name=category_id]").select_option(label="展覽")
-    form.locator("[name=venue_id]").select_option(label="臺北市・華山1914文化創意產業園區")
+    # 開放資料也可能有同名的場館；測試場館比開放資料晚建立，選編號最大的那個
+    huashan = form.locator("[name=venue_id] option").evaluate_all(
+        "els => Math.max(...els.filter((o) => o.textContent.trim() === '臺北市・華山1914文化創意產業園區').map((o) => Number(o.value)))")
+    form.locator("[name=venue_id]").select_option(value=str(huashan))
     form.locator("[name=start_date]").fill(start)
     form.locator("[name=end_date]").fill(end)
     form.locator("[name=end_date]").dispatch_event("change")

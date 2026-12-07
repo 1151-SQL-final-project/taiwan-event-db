@@ -221,7 +221,8 @@ def run():
                                                 "address": "臺北市大安區和平東路一段129號"}, token=merchant)
     check("商家新增場館", status == 201 and venue["venue_id"] > 0)
     print("【商家送出前的重複提醒】")
-    huashan = next(v["VenueID"] for v in api("GET", "/api/venues", token=merchant)[1] if v["VenueName"] == "華山1914文化創意產業園區")
+    # 開放資料也可能有同名的場館；測試場館比開放資料晚建立，取編號最大的那個
+    huashan = max(v["VenueID"] for v in api("GET", "/api/venues", token=merchant)[1] if v["VenueName"] == "華山1914文化創意產業園區")
     copy_of_listed = {"title": "城市光影攝影展（測試）", "venue_id": huashan, "start_date": day(0), "end_date": day(10)}
     status, found = api("POST", "/api/merchant/events/similar", copy_of_listed, token=merchant)
     titles = [s["EventTitle"] for s in found]

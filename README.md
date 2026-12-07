@@ -16,9 +16,9 @@ Access 表單管理後台 (db/後台.accdb，見 docs/access-form-guide.md)  ⇄
 資料庫共 **8 張資料表**（設計說明見 [docs/schema.md](docs/schema.md)）：
 活動類型、縣市、場館、活動、優惠類型、活動優惠、使用者、收藏紀錄。
 
-目前資料量：活動 1,229 筆、場館 412 個（文化部開放資料，2026/11/02 下載；同一場活動在多個場館舉辦時，每個場館各一筆）。
-其中約 810 筆在 OPENTIX 售票，票價與優惠（學生、早鳥、敬老、團體）改用 OPENTIX 活動頁上的結構化資料：
-有票價的活動約 76%，優惠 1,064 筆（早鳥 89 筆）。其餘從開放資料文字擷取的優惠，核對結果見 `data/review/discount_verification.csv`。
+目前資料量：活動 1,100 筆、場館 376 個（文化部開放資料 2026/12/07 下載，加上示範商家上架的活動；同一場活動在多個場館舉辦時，每個場館各一筆）。
+其中 627 筆在 OPENTIX 售票，票價與優惠（學生、早鳥、敬老、團體）改用 OPENTIX 活動頁上的結構化資料：
+有票價的活動約 78%，優惠 947 筆（早鳥 101 筆）。其餘從開放資料文字擷取的優惠，核對結果見 `data/review/discount_verification.csv`。
 
 ## 三種角色
 
@@ -129,7 +129,7 @@ $env:EVENT_DB_PATH = "C:\完整路徑\活動資料庫.accdb"
 
 ```powershell
 .venv\Scripts\python tests\api_roles.py              # API：三種角色權限、上架 → 審核（含退回理由）→ 收藏 → 下架、開賣時間、重複提醒、優惠截止時間、註冊檢查（153 項）
-.venv\Scripts\python tests\e2e_web.py                # 網頁：用 Edge 實際操作（179 項，含卡片收藏、網址保留搜尋條件、手機篩選按鈕、商家上架、示範帳號一鍵登入、退回彈窗、重複提醒、即將開賣）
+.venv\Scripts\python tests\e2e_web.py                # 網頁：用 Edge 實際操作（181 項，含卡片收藏、網址保留搜尋條件、手機篩選按鈕、商家上架、示範帳號一鍵登入、退回彈窗、重複提醒、即將開賣）
 .venv\Scripts\python db\build_admin_frontend.py      # 產生 Access 管理後台
 .venv\Scripts\python tests\verify_access_frontend.py # Access 後台（18 項）
 ```
