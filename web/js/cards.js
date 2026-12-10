@@ -104,7 +104,7 @@ document.addEventListener("error", (ev) => {
 
 // 活動卡片：整張是活動頁的連結；右上角的星號直接收藏（沒登入和使用者才有，商家、管理員不能收藏）
 function eventCard(e) {
-  const p = priceView(e.EventOriginalPrice, e.EventURL, e.StudentPrice, e.EarlyBirdPrice);
+  const p = priceView(e.EventOriginalPrice, e.EventURL, e.BestDiscountPrice);
   return `<article class="card event-card">
     <a class="event-link" href="#/event/${e.EventID}">
     ${eventThumb(e)}

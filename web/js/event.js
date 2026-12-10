@@ -21,8 +21,7 @@ async function viewEvent(id) {
   if (routeNow() !== here) return;
   setTitle(e.EventTitle);
   const valid = e.Discounts.filter((d) => d.IsValidNow);
-  const lowest = (type) => { const list = valid.filter((d) => d.DiscountTypeName === type).map((d) => d.DiscountPrice); return list.length ? Math.min(...list) : null; };
-  const p = priceView(e.EventOriginalPrice, e.EventURL, lowest("學生優惠"), lowest("早鳥優惠"));
+  const p = priceView(e.EventOriginalPrice, e.EventURL, valid.length ? Math.min(...valid.map((d) => d.DiscountPrice)) : null);
   const saved = savedIds.has(e.EventID);
   const longText = (e.EventDescription || "").length > 600;
   const isOwner = me && me.UserID === e.EventOrganizer_FK && me.UserRole === "商家";

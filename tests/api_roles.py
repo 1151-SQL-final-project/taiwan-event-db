@@ -335,8 +335,8 @@ def run():
     status, data = api("POST", f"/api/admin/events/{event_id}/status", {"status": "上架中"}, token=admin)
     check("通過審核 → 上架中", status == 200 and data["action"] == "通過審核")
     found = search(keyword=title)
-    check("通過後搜尋得到，帶著學生價和早鳥價（卡片上標的價格）", found["total"] == 1
-          and found["items"][0]["StudentPrice"] == 400 and found["items"][0]["EarlyBirdPrice"] == 500)
+    check("通過後搜尋得到，帶著所有優惠中的最低價（卡片上標的價格）", found["total"] == 1
+          and found["items"][0]["BestDiscountPrice"] == 400)
     check("關鍵字用空格分開也找得到", search(keyword=f"{title[-6:]} 學習工作坊")["total"] == 1)
     check("通過後一般人看得到詳情", api("GET", f"/api/events/{event_id}")[0] == 200)
     status, copy = api("POST", "/api/merchant/events", {**event, "title": title + "（加場）"}, token=merchant)

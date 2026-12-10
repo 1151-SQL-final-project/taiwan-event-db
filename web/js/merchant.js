@@ -146,7 +146,7 @@ async function removeMyEvent(e) {
 
 // 和找活動的活動卡片一樣（圖片、類別、票價、日期、場館），左上角加審核狀態，下方加收藏數與操作按鈕
 function merchantCard(e) {
-  const p = priceView(e.EventOriginalPrice, e.EventURL, e.StudentPrice, e.EarlyBirdPrice);
+  const p = priceView(e.EventOriginalPrice, e.EventURL, e.BestDiscountPrice);
   return `<article class="card event-card m-card m-item ${e.EventStatus === "已退回" ? "m-card-rejected" : ""}" data-event-status="${esc(e.EventStatus)}">
     <a class="m-thumb" href="#/event/${e.EventID}" tabindex="-1" aria-hidden="true">${eventThumb(e)}${statusTag(shownStatus(e))}</a>
     <div class="event-body">

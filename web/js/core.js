@@ -45,13 +45,11 @@ function fmtRange(start, end) {
 }
 
 // 票價規則：0 = 免費、null = 資料沒有票價（不代表要收費或還沒決定，所以請使用者看官網）。
-// 有目前有效的學生價或早鳥價、而且比原價便宜時，大字顯示其中最低的「NT$… 起」，原價劃掉；
-// 敬老、團體價只有特定的人能用，不算進來，只列在活動頁的優惠清單
-function priceView(original, url, student = null, earlyBird = null) {
+// 所有目前有效的優惠（學生、早鳥、敬老、團體）中最低的價格比原價便宜時，大字顯示「NT$… 起」，原價劃掉
+function priceView(original, url, best = null) {
   if (original === 0) return { main: "免費", tag: '<span class="tag tag-free">免費</span>' };
-  const deals = [student, earlyBird].filter((price) => price !== null && price !== undefined && (original === null || price < original));
-  if (deals.length) {
-    return { main: `${money(Math.min(...deals))} 起`, old: original !== null ? money(original) : "", tag: '<span class="tag tag-deal">有優惠</span>' };
+  if (best !== null && best !== undefined && (original === null || best < original)) {
+    return { main: `${money(best)} 起`, old: original !== null ? money(original) : "", tag: '<span class="tag tag-deal">有優惠</span>' };
   }
   if (original === null) return { main: url ? "票價請見官網" : "票價未公布", muted: true, tag: "" };
   return { main: money(original), tag: "" };
