@@ -5,16 +5,17 @@
 // 管理員最常做的是審核：「待審核」分頁左邊是佇列、右邊是審核需要的全部資料（官網、票價、優惠、介紹、重複提醒、上架者紀錄），
 // 不用一場一場點進活動頁再回來；處理完自動跳到下一場。違規下架、重新上架到「活動管理」搜尋。
 
+// status：活動管理目前選的審核狀態代碼（字串，"" = 全部）
 const admin = { tab: "review", queue: [], current: null, similar: {}, status: "", keyword: "", items: [], total: 0, page: 1,
   filters: {}, requestId: 0, scrollY: 0 };
 const ADMIN_PAGE = 30;
 // 活動管理的篩選欄位（category_id、city_id、source、date_from、date_to、sort）
-// 每個狀態可以做的操作：[新狀態, 按鈕文字, 是否要再按一次確認]
+// 每個狀態（代碼）可以做的操作：[新狀態代碼, 按鈕文字, 是否要再按一次確認]
 const ADMIN_ACTIONS = {
-  "待審核": [["上架中", "通過並上架", false], ["已退回", "退回…", false]],
-  "上架中": [["已下架", "違規下架…", false]],
-  "已下架": [["上架中", "重新上架", false]],
-  "已退回": [],
+  [STATUS.PENDING]: [[STATUS.LISTED, "通過並上架", false], [STATUS.REJECTED, "退回…", false]],
+  [STATUS.LISTED]: [[STATUS.OFFLINE, "違規下架…", false]],
+  [STATUS.OFFLINE]: [[STATUS.LISTED, "重新上架", false]],
+  [STATUS.REJECTED]: [],
 };
 const SOON_DAYS = 7;
 const today0 = () => new Date(new Date().toDateString());
@@ -35,7 +36,7 @@ function adminError(box, err, retry) {
 }
 
 async function viewAdmin() {
-  if (!requireRole("管理員", "#/admin")) return;
+  if (!requireRole(ROLE.ADMIN, "#/admin")) return;
   app.innerHTML = `
     <div class="page-head">
       <h1>管理員後台</h1>
@@ -73,7 +74,7 @@ async function adminQueue(selectId = null) {
   body.innerHTML = '<div class="skeleton" style="min-height: 320px"></div>';
   let data;
   try {
-    data = await api(`/api/admin/events?status=${encodeURIComponent("待審核")}&page_size=200`);
+    data = await api(`/api/admin/events?status=${STATUS.PENDING}&page_size=200`);
   } catch (err) {
     if (routeNow() === "#/admin" && admin.tab === "review") adminError(body, err, () => adminQueue(selectId));
     return;
@@ -82,7 +83,7 @@ async function adminQueue(selectId = null) {
   if (data.auto_offlined) toast(`自動下架 ${data.auto_offlined} 場已結束的活動`);
   admin.queue = data.items;
   admin.queue.forEach((e) => { admin.similar[e.EventID] = e.Similar ?? []; });
-  setPendingCount(data.counts["待審核"]);
+  setPendingCount(data.counts[STATUS.PENDING]);
   if (!admin.queue.length) {
     body.innerHTML = `<div class="card empty queue-done">
       <b>✓ 待審核的活動都處理完了</b>
@@ -140,9 +141,9 @@ async function selectReview(id, byUser = false) {
 
 function organizerHistory(rows) {
   if (!rows.length) return '<span class="tag tag-warn">第一次上架</span>';
-  const by = Object.fromEntries(rows.map((r) => [r.EventStatus, r.EventCount]));
-  return ["上架中", "待審核", "已退回", "已下架"].filter((s) => by[s])
-    .map((s) => (s === "已退回" ? `<b class="history-rejected">已退回 ${by[s]}</b>` : `${s} ${by[s]}`)).join("・");
+  const by = Object.fromEntries(rows.map((r) => [r.EventStatus_FK, r.EventCount]));
+  return [STATUS.LISTED, STATUS.PENDING, STATUS.REJECTED, STATUS.OFFLINE].filter((s) => by[s])
+    .map((s) => (s === STATUS.REJECTED ? `<b class="history-rejected">已退回 ${by[s]}</b>` : `${STATUS_NAME[s]} ${by[s]}`)).join("・");
 }
 
 function discountPeriod(d) {
@@ -154,12 +155,12 @@ function reviewPanel({ event: e, similar, organizer_history: history }) {
   const p = priceView(e.EventOriginalPrice, e.EventURL);
   const sessions = sessionLines(e.EventShowTimes);
   const showSessions = sessions.length > 1 || (sessions.length === 1 && !!clock(sessions[0][0]));
-  const actions = (ADMIN_ACTIONS[e.EventStatus] ?? []).filter(([to]) => !(to === "上架中" && e.IsEnded));
+  const actions = (ADMIN_ACTIONS[e.EventStatus_FK] ?? []).filter(([to]) => !(to === STATUS.LISTED && e.IsEnded));
   return `
     <div class="review-head">
       <div class="review-thumb">${eventThumb(e)}</div>
       <div class="review-title">
-        <div class="tags"><span class="tag">${esc(e.CategoryName)}</span>${statusTag(e.EventStatus)}${startTag(e)}</div>
+        <div class="tags"><span class="tag">${esc(e.CategoryName)}</span>${statusTag(STATUS_NAME[e.EventStatus_FK])}${startTag(e)}</div>
         <h2>${esc(e.EventTitle)}</h2>
         <div class="muted small">編號 ${e.EventID}・資料來源：${esc(e.EventDataSource)}</div>
       </div>
@@ -173,7 +174,7 @@ function reviewPanel({ event: e, similar, organizer_history: history }) {
       <div><dt>地點</dt><dd>${esc(e.CityName)}・${esc(e.VenueName)}<div class="muted small">${esc(e.VenueAddress || "")}</div></dd></div>
       <div><dt>票價</dt><dd class="${p.muted ? "muted" : ""}">${esc(p.main)}</dd></div>
       <div><dt>開賣時間</dt><dd>${e.EventSaleStartDate ? esc(fmtTime(e.EventSaleStartDate)) : '<span class="muted">沒有填（視為已開賣）</span>'}</dd></div>
-      <div><dt>上架者</dt><dd>${esc(e.OrganizerName)}（${esc(e.OrganizerRole)}）<div class="small">其他活動：${organizerHistory(history)}</div></dd></div>
+      <div><dt>上架者</dt><dd>${esc(e.OrganizerName)}（${esc(ROLE_NAME[e.OrganizerRole])}）<div class="small">其他活動：${organizerHistory(history)}</div></dd></div>
     </dl>
     <h3 class="review-sub">優惠 <span class="muted small">${e.Discounts.length} 筆</span></h3>
     ${e.Discounts.length ? `<ul class="review-discounts">${e.Discounts.map((d) => `
@@ -185,14 +186,14 @@ function reviewPanel({ event: e, similar, organizer_history: history }) {
     <h3 class="review-sub">活動介紹</h3>
     ${e.EventDescription ? `<div class="description review-desc">${esc(e.EventDescription)}</div>` : '<p class="fact-missing small">沒有填活動介紹</p>'}
     <div class="review-actions">
-      ${actions.map(([to, label, confirm]) => adminButton(e, to, label, confirm || (to === "上架中" && similar.length > 0), "review")).join("")}
-      ${e.IsEnded && e.EventStatus === "待審核" ? '<span class="muted small">活動已結束，不能上架，請退回</span>' : ""}
+      ${actions.map(([to, label, confirm]) => adminButton(e, to, label, confirm || (to === STATUS.LISTED && similar.length > 0), "review")).join("")}
+      ${e.IsEnded && e.EventStatus_FK === STATUS.PENDING ? '<span class="muted small">活動已結束，不能上架，請退回</span>' : ""}
       <a class="btn-text review-open" href="#/event/${e.EventID}" target="_blank" rel="noopener">在新分頁看活動頁 ↗</a>
     </div>`;
 }
 
 const adminButton = (e, to, label, confirm, ctx) =>
-  `<button class="btn ${to === "上架中" ? "btn-primary" : ""}" data-to="${to}" data-id="${e.EventID}" data-ctx="${ctx}"
+  `<button class="btn ${to === STATUS.LISTED ? "btn-primary" : ""}" data-to="${to}" data-id="${e.EventID}" data-ctx="${ctx}"
     data-title="${esc(e.EventTitle)}" data-label="${label}" ${confirm ? "data-confirm" : ""}>${label}</button>`;
 
 // 審核時的重複提醒：日期重疊、名稱相似（加上同場館或同縣市）的其他已上架或待審核活動（規則見 api/similar.py）
@@ -206,7 +207,7 @@ function similarBox(list) {
 function similarList(list) {
   return `<ul>${list.map((s) => `<li>
       <span class="tag ${s.Level === "很可能重複" ? "tag-deal" : "tag-warn"}">${esc(s.Level)}</span>
-      <a href="#/event/${s.EventID}" target="_blank" rel="noopener">${esc(s.EventTitle)}</a> ${statusTag(s.EventStatus)}
+      <a href="#/event/${s.EventID}" target="_blank" rel="noopener">${esc(s.EventTitle)}</a> ${statusTag(STATUS_NAME[s.EventStatus_FK])}
       <div class="muted small">${fmtRange(s.EventStartDate, s.EventEndDate)}・${esc(s.CityName)} ${esc(s.VenueName)}・上架：${esc(s.OrganizerName)}
         ・${s.Reasons.map(esc).join("、")}</div></li>`).join("")}</ul>`;
 }
@@ -234,7 +235,7 @@ async function adminManage(page = 1, pages = 1) {
   if (requestId !== admin.requestId) return;
   if (routeNow() !== "#/admin" || !body.isConnected || admin.tab !== "manage") return;
   if (data.auto_offlined) toast(`自動下架 ${data.auto_offlined} 場已結束的活動`);
-  setPendingCount(data.counts["待審核"]);
+  setPendingCount(data.counts[STATUS.PENDING]);
   admin.items = page === 1 ? data.items : admin.items.concat(data.items);
   admin.total = data.total;
   admin.page = page + pages - 1;
@@ -288,16 +289,16 @@ async function adminManage(page = 1, pages = 1) {
 // 待審核的活動不在這裡直接通過，按「前往審核」到審核面板看完整資料
 function adminRow(e) {
   const ended = toDate(e.EventEndDate) < today0();
-  const actions = e.EventStatus === "待審核"
+  const actions = e.EventStatus_FK === STATUS.PENDING
     ? `<button class="btn btn-primary" data-review="${e.EventID}">前往審核</button>`
-    : (ADMIN_ACTIONS[e.EventStatus] ?? []).filter(([to]) => !(to === "上架中" && ended))
+    : (ADMIN_ACTIONS[e.EventStatus_FK] ?? []).filter(([to]) => !(to === STATUS.LISTED && ended))
       .map(([to, label, confirm]) => adminButton(e, to, label, confirm, "manage")).join("");
   return `<div class="admin-row" data-row="${e.EventID}">
     <div style="min-width: 0">
       <a href="#/event/${e.EventID}">${esc(e.EventTitle)}</a> ${statusTag(shownStatus(e))}
       <div class="muted small">${esc(e.CategoryName)}・${fmtRange(e.EventStartDate, e.EventEndDate)}${ended ? "（已結束）" : ""}・${esc(e.CityName)} ${esc(e.VenueName)}</div>
-      <div class="muted small">上架：${esc(e.OrganizerName)}（${esc(e.OrganizerRole)}）・來源：${esc(e.EventDataSource)} ${saleTag(e.EventSaleStartDate)}</div>
-      ${e.EventStatus === "已退回" && e.EventRejectReason ? `<div class="reject-note small">退回理由：${esc(e.EventRejectReason)}</div>` : ""}
+      <div class="muted small">上架：${esc(e.OrganizerName)}（${esc(ROLE_NAME[e.OrganizerRole])}）・來源：${esc(e.EventDataSource)} ${saleTag(e.EventSaleStartDate)}</div>
+      ${e.EventStatus_FK === STATUS.REJECTED && e.EventRejectReason ? `<div class="reject-note small">退回理由：${esc(e.EventRejectReason)}</div>` : ""}
       ${shownStatus(e) === "違規下架" ? `<div class="reject-note small">下架理由：${esc(e.EventRejectReason)}</div>` : ""}
     </div>
     <div class="row-actions">${actions}</div>
@@ -316,22 +317,23 @@ async function adminAction(ev) {
     return;
   }
   const id = Number(btn.dataset.id);
+  const to = Number(btn.dataset.to);
   // 退回：跳出彈窗選理由，按「確定退回」才送出；有相似的活動時預先勾選「重複上架」
   let reason = null;
-  if (btn.dataset.to === "已退回") {
+  if (to === STATUS.REJECTED) {
     const dup = admin.similar[id]?.[0];
     reason = await askReason("退回", btn.dataset.title,
       dup ? { reasons: ["重複上架"], note: `和「${dup.EventTitle}」（編號 ${dup.EventID}）重複` } : {});
     if (!reason) return;
   }
   // 違規下架：也要選理由，商家在後台看得到
-  if (btn.dataset.to === "已下架") {
+  if (to === STATUS.OFFLINE) {
     reason = await askReason("下架", btn.dataset.title);
     if (!reason) return;
   }
   btn.disabled = true;
   try {
-    const r = await api(`/api/admin/events/${id}/status`, { method: "POST", body: JSON.stringify({ status: btn.dataset.to, reason }) });
+    const r = await api(`/api/admin/events/${id}/status`, { method: "POST", body: JSON.stringify({ status: to, reason }) });
     toast(`已${r.action}「${btn.dataset.title}」`);
     if (btn.dataset.ctx === "review") {
       // 處理完跳到佇列裡的下一場（最後一場就跳到前一場）
@@ -362,11 +364,11 @@ function updateAdminRow(id, status, reason) {
     const count = document.querySelector(`#admin-body [data-status="${s}"] .count`);
     if (count) count.textContent = Number(count.textContent) + n;
   };
-  bump(e.EventStatus, -1);
+  bump(e.EventStatus_FK, -1);
   bump(status, 1);
-  e.EventStatus = status;
+  e.EventStatus_FK = status;
   e.EventRejectReason = reason;
-  if (!admin.status || admin.status === status) { row.outerHTML = adminRow(e); return; }
+  if (!admin.status || Number(admin.status) === status) { row.outerHTML = adminRow(e); return; }
   // 正在看某個狀態：改成別的狀態就從清單移除
   row.remove();
   admin.items = admin.items.filter((x) => x !== e);

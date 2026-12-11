@@ -124,7 +124,7 @@ function eventCard(e) {
   </article>`;
 }
 
-const canSave = () => !me || me.UserRole === "使用者";
+const canSave = () => !me || me.UserRole_FK === ROLE.USER;
 function saveStar(e) {
   const saved = savedIds.has(e.EventID);
   return `<button type="button" class="card-save" data-save="${e.EventID}" aria-pressed="${saved}"

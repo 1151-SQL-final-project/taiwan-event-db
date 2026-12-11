@@ -17,6 +17,8 @@ desktop.ini
 
 # 正式資料庫由 db/build_db.py 從 CSV 產生
 db/events.accdb
+# db/upgrade_db.py 改結構前的備份
+db/*.before-upgrade-*.accdb
 
 # 文化部原始下載檔（可用 etl/fetch_moc.py 重新下載）
 data/raw/

@@ -4,6 +4,13 @@
 const app = document.getElementById("app");
 const WEEKDAYS = "日一二三四五六";
 
+// 代碼：資料庫和後端存的是代碼（數字），名稱只用來顯示。要和 api/codes.py、資料庫的對照表一致
+const STATUS = { PENDING: 1, LISTED: 2, REJECTED: 3, OFFLINE: 4 };          // 審核狀態（EventStatusTable）
+const STATUS_NAME = { 1: "待審核", 2: "上架中", 3: "已退回", 4: "已下架" };
+const ROLE = { USER: 1, MERCHANT: 2, ADMIN: 3 };                            // 使用者角色（UserRoleTable）
+const ROLE_NAME = { 1: "使用者", 2: "商家", 3: "管理員" };
+const NOTIFY = { SALE: 1, START: 2, END: 3 };                               // 通知類型（NotifyTypeTable）
+
 // ---------- 小工具 ----------
 
 // 活動資料來自外部（開放資料），放進畫面前一律跳脫，避免夾帶 HTML
@@ -59,11 +66,11 @@ const oldPrice = (p) => (p.old ? `<span class="price-old">${esc(p.old)}</span>` 
 // 優惠截止：有寫時間（例如 12:00）就顯示時間，只有日期時只顯示日期
 const fmtDeadline = (iso) => (iso.slice(11, 16) !== "00:00" ? fmtTime(iso) : fmtDay(iso));
 
-// 審核狀態標籤：待審核、上架中、已退回、已下架
+// 審核狀態標籤（傳入顯示的名稱）：待審核、上架中、已退回、已下架，以及細分已下架的違規下架、已結束
 const STATUS_TAG = { "待審核": "tag-warn", "上架中": "tag-free", "已退回": "tag-deal", "已下架": "", "違規下架": "tag-deal" };
 const statusTag = (s) => `<span class="tag ${STATUS_TAG[s] ?? ""}">${esc(s)}</span>`;
-// 顯示用的狀態（收藏頁沒有理由欄位，只會分成已結束和已下架）：已下架再分成「違規下架」（管理員有寫理由）、「已結束」、「已下架」（商家自己下架）
-const shownStatus = (e) => (e.EventStatus !== "已下架" ? e.EventStatus : e.EventRejectReason ? "違規下架"
+// 顯示用的狀態名稱（收藏頁沒有理由欄位，只會分成已結束和已下架）：已下架再分成「違規下架」（管理員有寫理由）、「已結束」、「已下架」（商家自己下架）
+const shownStatus = (e) => (e.EventStatus_FK !== STATUS.OFFLINE ? STATUS_NAME[e.EventStatus_FK] : e.EventRejectReason ? "違規下架"
   : e.EventEndDate.slice(0, 10) < ymd(new Date()) ? "已結束" : "已下架");
 const isoDay = (iso) => (iso ? iso.slice(0, 10) : "");
 
@@ -124,7 +131,7 @@ async function loadMe() {
   try {
     me = await api("/api/me");
     // 收藏只開放給「使用者」角色
-    savedIds = me.UserRole === "使用者" ? new Set((await api("/api/saves")).map((e) => e.EventID)) : new Set();
+    savedIds = me.UserRole_FK === ROLE.USER ? new Set((await api("/api/saves")).map((e) => e.EventID)) : new Set();
   } catch { me = null; }
   updateNav();
 }
@@ -138,9 +145,10 @@ function logout(showToast = true) {
 
 function updateNav() {
   document.getElementById("nav-account").textContent = me ? me.UserName : "登入";
-  // data-roles：這個選單項目給哪些角色看（guest = 沒登入）
-  const role = me ? me.UserRole : "guest";
+  // data-roles：這個選單項目給哪些角色看（寫角色名稱；guest = 沒登入）
+  const role = me ? ROLE_NAME[me.UserRole_FK] : "guest";
   document.querySelectorAll("[data-roles]").forEach((a) => (a.hidden = !a.dataset.roles.split(",").includes(role)));
+  refreshNotifications(); // 通知鈴鐺（notify.js）：只有使用者看得到
 }
 
 let optionsCache = null;

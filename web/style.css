@@ -75,12 +75,40 @@ h2 { font-size: 1.15rem; }
 .nav a:hover { background: var(--surface-2); }
 .nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
 
+/* 通知鈴鐺：在選單的右邊（手機在「選單」按鈕的右邊）；有未讀時右上角一個色點，不顯示數字 */
+.nav { order: 1; }
+.notif { order: 2; position: relative; }
+.notif-btn { position: relative; display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--line);
+  border-radius: 50%; background: var(--surface); color: var(--text-2); cursor: pointer; }
+.notif-btn:hover, .notif-btn[aria-expanded="true"] { background: var(--surface-2); color: var(--text); }
+.notif-btn .icon { width: 20px; height: 20px; }
+.notif-dot { position: absolute; top: 5px; right: 6px; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--brand-2); box-shadow: 0 0 0 2px var(--surface); }
+.notif-panel { position: absolute; right: 0; top: calc(100% + 8px); width: min(360px, calc(100vw - 32px)); z-index: 20;
+  padding: 6px 0; max-height: min(70vh, 480px); overflow-y: auto; }
+.notif-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; }
+.notif-head b { font-size: 1rem; }
+.notif-item { display: flex; gap: 12px; align-items: flex-start; width: 100%; padding: 10px 16px; border: 0; background: none;
+  color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+.notif-item:hover { background: var(--surface-2); }
+.notif-item.is-unread { background: var(--accent-soft); }
+.notif-item.is-unread:hover { background: color-mix(in srgb, var(--accent-soft) 80%, var(--surface-2)); }
+.notif-item > .icon { flex: none; width: 1.3em; height: 1.3em; margin-top: 2px; color: var(--accent-ink); }
+.notif-item.is-end > .icon { color: var(--warn); }
+.notif-text { min-width: 0; display: grid; gap: 2px; }
+.notif-text .notif-what { font-weight: 600; }
+.notif-text .notif-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notif-item.is-unread .notif-what::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 6px;
+  border-radius: 50%; background: var(--brand-2); vertical-align: middle; }
+.notif-empty { padding: 14px 16px 18px; color: var(--text-3); }
+.notif-foot { padding: 8px 16px 6px; border-top: 1px solid var(--line); margin-top: 4px; }
+
 /* 手機：選單收在按鈕裡，不會折成兩行 */
 .menu-btn { display: none; margin-left: auto; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px;
   background: var(--surface); cursor: pointer; }
 @media (max-width: 640px) {
   .menu-btn { display: block; }
-  .nav { display: none; width: 100%; margin: 0; flex-direction: column; }
+  .nav { display: none; width: 100%; margin: 0; flex-direction: column; order: 3; }
   .nav.open { display: flex; }
   .nav a { padding: 10px 12px; }
 }

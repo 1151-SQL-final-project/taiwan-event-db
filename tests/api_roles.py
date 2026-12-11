@@ -26,6 +26,10 @@ import pyodbc
 
 import test_db
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "api"))
+from codes import (ADMIN, END_SOON, LISTED, MERCHANT, OFFLINE, PENDING, REJECTED, SALE_SOON,  # noqa: E402  審核狀態、角色都是代碼
+                   START_SOON, USER)
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PORT = 8769
 BASE = f"http://127.0.0.1:{PORT}"
@@ -100,13 +104,13 @@ def run():
     admin, merchant, student = (login(f"{who}@example.com") for who in ("admin", "merchant", "student"))
     check("三種角色都能登入", all((admin, merchant, student)))
     status, data = api("GET", "/api/me", token=merchant)
-    check("/api/me 回傳角色", data.get("UserRole") == "商家", data.get("UserRole"))
+    check("/api/me 回傳角色", data.get("UserRole_FK") == MERCHANT, data.get("UserRole_FK"))
     email = f"shop-{uuid.uuid4().hex[:6]}@example.com"
-    status, data = api("POST", "/api/auth/register", {"name": "新商家", "email": email, "password": "password123", "role": "商家"})
-    check("可以註冊成商家", status == 201 and data["role"] == "商家")
+    status, data = api("POST", "/api/auth/register", {"name": "新商家", "email": email, "password": "password123", "role": MERCHANT})
+    check("可以註冊成商家", status == 201 and data["role"] == MERCHANT)
     other_merchant = data["token"]
     status, _ = api("POST", "/api/auth/register",
-                    {"name": "壞人", "email": f"x-{uuid.uuid4().hex[:6]}@example.com", "password": "password123", "role": "管理員"})
+                    {"name": "壞人", "email": f"x-{uuid.uuid4().hex[:6]}@example.com", "password": "password123", "role": ADMIN})
     check("不能自己註冊成管理員", status == 400)
 
     print("【偽造的登入 token】")
@@ -128,12 +132,12 @@ def run():
     check("沒登入不能改名稱", api("PUT", "/api/me", {"name": "壞人"})[0] == 401)
     concert = search(keyword="年度巨星巡迴演唱會")["items"][0]["EventID"]
     detail = api("GET", f"/api/events/{concert}")[1]
-    check("活動詳情的商家名稱跟著更新", detail["OrganizerName"] == "光影文創有限公司" and detail["OrganizerRole"] == "商家")
+    check("活動詳情的商家名稱跟著更新", detail["OrganizerName"] == "光影文創有限公司" and detail["OrganizerRole"] == MERCHANT)
     opendata = search(keyword="倫敦巴赫")["items"][0]["EventID"]
-    check("開放資料的活動上架者是管理員（網頁不顯示商家）", api("GET", f"/api/events/{opendata}")[1]["OrganizerRole"] == "管理員")
+    check("開放資料的活動上架者是管理員（網頁不顯示商家）", api("GET", f"/api/events/{opendata}")[1]["OrganizerRole"] == ADMIN)
     api("PUT", "/api/me", {"name": "示範商家"}, token=merchant)
     status, data = api("POST", "/api/auth/register", {"name": "沒有縣市的人", "email": f"u-{uuid.uuid4().hex[:6]}@example.com",
-                                                      "password": "password123", "role": "使用者"})
+                                                      "password": "password123", "role": USER})
     check("註冊不用填預設縣市", status == 201)
 
     print("【權限】")
@@ -144,8 +148,8 @@ def run():
 
     print("【自動下架】")
     status, data = api("GET", "/api/admin/events?keyword=" + urllib.parse.quote("已結束的舊展覽"), token=admin)
-    check("伺服器啟動時，已結束的活動自動改成已下架", data["items"] and data["items"][0]["EventStatus"] == "已下架",
-          data["items"][0]["EventStatus"] if data["items"] else "找不到")
+    check("伺服器啟動時，已結束的活動自動改成已下架", data["items"] and data["items"][0]["EventStatus_FK"] == OFFLINE,
+          data["items"][0]["EventStatus_FK"] if data["items"] else "找不到")
     check("搜尋不到已結束的活動", search(keyword="已結束的舊展覽")["total"] == 0)
 
     print("【搜尋】")
@@ -230,7 +234,7 @@ def run():
     check("自己還在待審核的活動也會提醒", "（測試）城市光影 攝影展 2026" in titles)
     found = api("POST", "/api/merchant/events/similar", copy_of_listed, token=other_merchant)[1]
     check("看不到其他商家待審核的活動（只列已上架的）",
-          found and all(s["EventStatus"] == "上架中" for s in found), "、".join(s["EventTitle"] for s in found))
+          found and all(s["EventStatus_FK"] == LISTED for s in found), "、".join(s["EventTitle"] for s in found))
     status, found = api("POST", "/api/merchant/events/similar", {**copy_of_listed, "title": "完全不一樣的木工課"}, token=merchant)
     check("名稱不像就不提醒", status == 200 and found == [])
     check("送出前檢查只給商家", api("POST", "/api/merchant/events/similar", copy_of_listed, token=student)[0] == 403)
@@ -246,9 +250,9 @@ def run():
     print("【商家成效摘要】")
     status, summary = api("GET", "/api/merchant/summary", token=merchant)
     mine = api("GET", "/api/merchant/events", token=merchant)[1]
-    by = {r["EventStatus"]: r for r in summary["by_status"]}
+    by = {r["EventStatus_FK"]: r for r in summary["by_status"]}
     check("依審核狀態分組的場數和我的活動清單一致",
-          status == 200 and all(by[s]["EventCount"] == sum(e["EventStatus"] == s for e in mine) for s in by)
+          status == 200 and all(by[s]["EventCount"] == sum(e["EventStatus_FK"] == s for e in mine) for s in by)
           and sum(r["EventCount"] for r in by.values()) == len(mine))
     check("總收藏數 = 各活動收藏數加總", sum(r["SaveCount"] for r in by.values()) == sum(e["SaveCount"] for e in mine))
     camp = next(e for e in mine if e["EventTitle"] == "（測試）寒假天文研習營")
@@ -298,7 +302,7 @@ def run():
     check("日期順序錯誤會被擋下", api("GET", f"/api/events?date_from={day(5)}&date_to={day(1)}")[0] == 400)
     event["sessions"] = [{"start": f"{day(11)}T19:00", "end": f"{day(11)}T21:00"}, {"start": f"{day(10)}T14:00"}]
     status, data = api("POST", "/api/merchant/events", event, token=merchant)
-    check("上架活動（含 2 筆優惠）→ 待審核", status == 201 and data["status"] == "待審核")
+    check("上架活動（含 2 筆優惠）→ 待審核", status == 201 and data["status"] == PENDING)
     event_id = data["event_id"]
     check("審核前搜尋不到", search(keyword=title)["total"] == 0)
     check("審核前一般人看不到詳情", api("GET", f"/api/events/{event_id}")[0] == 404)
@@ -315,7 +319,7 @@ def run():
     check("審核前不能收藏", api("POST", f"/api/saves/{event_id}", token=student)[0] == 404)
 
     print("【管理員審核】")
-    status, data = api("GET", "/api/admin/events?status=" + urllib.parse.quote("待審核"), token=admin)
+    status, data = api("GET", f"/api/admin/events?status={PENDING}", token=admin)
     check("待審核清單有這場活動", any(e["EventID"] == event_id for e in data["items"]), f"共 {data['total']} 場待審核")
     pending = {e["EventTitle"]: e for e in data["items"]}
     dup = pending.get("（測試）城市光影 攝影展 2026", {}).get("Similar", [])
@@ -326,13 +330,13 @@ def run():
           pending["（測試）待審核的親子科學營"]["Similar"] == [] and pending[title]["Similar"] == [])
     check("重複提醒只給管理員", api("GET", f"/api/admin/events/{event_id}/similar", token=merchant)[0] == 403)
     status, review = api("GET", f"/api/admin/events/{pending['（測試）城市光影 攝影展 2026']['EventID']}/review", token=admin)
-    history = {r["EventStatus"]: r["EventCount"] for r in review["organizer_history"]}
+    history = {r["EventStatus_FK"]: r["EventCount"] for r in review["organizer_history"]}
     check("審核畫面：活動詳情、重複提醒、上架者紀錄一次拿到", status == 200
           and review["event"]["EventTitle"] == "（測試）城市光影 攝影展 2026" and "Discounts" in review["event"]
           and review["similar"] and review["similar"][0]["EventTitle"] == "（測試）城市光影攝影展"
-          and history.get("上架中", 0) >= 1, str(history))
+          and history.get(LISTED, 0) >= 1, str(history))
     check("審核畫面只給管理員", api("GET", f"/api/admin/events/{event_id}/review", token=merchant)[0] == 403)
-    status, data = api("POST", f"/api/admin/events/{event_id}/status", {"status": "上架中"}, token=admin)
+    status, data = api("POST", f"/api/admin/events/{event_id}/status", {"status": LISTED}, token=admin)
     check("通過審核 → 上架中", status == 200 and data["action"] == "通過審核")
     found = search(keyword=title)
     check("通過後搜尋得到，帶著所有優惠中的最低價（卡片上標的價格）", found["total"] == 1
@@ -342,9 +346,9 @@ def run():
     status, copy = api("POST", "/api/merchant/events", {**event, "title": title + "（加場）"}, token=merchant)
     status, similar = api("GET", f"/api/admin/events/{copy['event_id']}/similar", token=admin)
     check("商家再上架一次同一場活動 → 審核時提醒已上架的那一場",
-          status == 200 and similar and similar[0]["EventID"] == event_id and similar[0]["EventStatus"] == "上架中",
+          status == 200 and similar and similar[0]["EventID"] == event_id and similar[0]["EventStatus_FK"] == LISTED,
           similar[0]["Level"] if similar else "沒有提醒")
-    api("POST", f"/api/admin/events/{copy['event_id']}/status", {"status": "已退回", "reason": "重複上架"}, token=admin)
+    api("POST", f"/api/admin/events/{copy['event_id']}/status", {"status": REJECTED, "reason": "重複上架"}, token=admin)
 
     print("【使用者收藏】")
     check("收藏", api("POST", f"/api/saves/{event_id}", token=student)[0] == 201)
@@ -353,10 +357,10 @@ def run():
     print("【商家修改 → 重新審核】")
     status, data = api("PUT", f"/api/merchant/events/{event_id}", {**event, "price": 650, "discounts": event["discounts"][:1], "sessions": None},
                        token=merchant)
-    check("修改後回到待審核", status == 200 and data["status"] == "待審核")
+    check("修改後回到待審核", status == 200 and data["status"] == PENDING)
     check("修改後暫時搜尋不到", search(keyword=title)["total"] == 0)
     saves = api("GET", "/api/saves", token=student)[1]
-    check("收藏清單顯示「待審核」", any(s["EventID"] == event_id and s["EventStatus"] == "待審核" for s in saves))
+    check("收藏清單顯示「待審核」", any(s["EventID"] == event_id and s["EventStatus_FK"] == PENDING for s in saves))
     status, detail = api("GET", f"/api/events/{event_id}", token=merchant)
     check("優惠整批更新（2 筆 → 1 筆）", len(detail["Discounts"]) == 1 and detail["EventOriginalPrice"] == 650)
     check("沒有送場次就不變更", detail["EventShowTimes"] == times)
@@ -366,34 +370,34 @@ def run():
     check("商家不能修改別人的活動", api("PUT", f"/api/merchant/events/{other}", event, token=merchant)[0] == 404)
 
     print("【退回、違規下架、重新上架】")
-    status, data = api("POST", f"/api/admin/events/{event_id}/status", {"status": "已退回"}, token=admin)
+    status, data = api("POST", f"/api/admin/events/{event_id}/status", {"status": REJECTED}, token=admin)
     check("退回一定要有理由", status == 400 and "理由" in data["detail"])
     reason = "票價或優惠資訊有誤；補充：學生價請附證明"
-    status, _ = api("POST", f"/api/admin/events/{event_id}/status", {"status": "已退回", "reason": reason}, token=admin)
+    status, _ = api("POST", f"/api/admin/events/{event_id}/status", {"status": REJECTED, "reason": reason}, token=admin)
     check("退回 → 已退回", status == 200)
     mine = {e["EventID"]: e for e in api("GET", "/api/merchant/events", token=merchant)[1]}
     check("商家後台看得到退回理由", mine[event_id]["EventRejectReason"] == reason)
-    status, _ = api("POST", f"/api/admin/events/{event_id}/status", {"status": "上架中"}, token=admin)
+    status, _ = api("POST", f"/api/admin/events/{event_id}/status", {"status": LISTED}, token=admin)
     check("已退回不能直接上架（要商家修改後重新送審）", status == 400)
     api("PUT", f"/api/merchant/events/{event_id}", event, token=merchant)
     status, detail = api("GET", f"/api/events/{event_id}", token=merchant)
-    check("商家修改送審後清掉退回理由", detail["EventStatus"] == "待審核" and detail["EventRejectReason"] is None)
-    api("POST", f"/api/admin/events/{event_id}/status", {"status": "上架中", "reason": "不該存進去"}, token=admin)
+    check("商家修改送審後清掉退回理由", detail["EventStatus_FK"] == PENDING and detail["EventRejectReason"] is None)
+    api("POST", f"/api/admin/events/{event_id}/status", {"status": LISTED, "reason": "不該存進去"}, token=admin)
     status, detail = api("GET", f"/api/events/{event_id}", token=admin)
     check("不是退回時不記理由", detail["EventRejectReason"] is None)
-    check("違規下架一定要有理由", api("POST", f"/api/admin/events/{event_id}/status", {"status": "已下架"}, token=admin)[0] == 400)
-    status, _ = api("POST", f"/api/admin/events/{event_id}/status", {"status": "已下架", "reason": "重複上架"}, token=admin)
+    check("違規下架一定要有理由", api("POST", f"/api/admin/events/{event_id}/status", {"status": OFFLINE}, token=admin)[0] == 400)
+    status, _ = api("POST", f"/api/admin/events/{event_id}/status", {"status": OFFLINE, "reason": "重複上架"}, token=admin)
     mine = {e["EventID"]: e for e in api("GET", "/api/merchant/events", token=merchant)[1]}
     check("商家看得到違規下架的理由", mine[event_id]["EventRejectReason"] == "重複上架")
     status_put, data_put = api("PUT", f"/api/merchant/events/{event_id}", event, token=merchant)
     check("已下架的活動不能修改", status_put == 400 and "已下架" in data_put["detail"])
     check("違規下架 → 已下架", status == 200 and search(keyword=title)["total"] == 0)
-    status, _ = api("POST", f"/api/admin/events/{event_id}/status", {"status": "上架中"}, token=admin)
+    status, _ = api("POST", f"/api/admin/events/{event_id}/status", {"status": LISTED}, token=admin)
     check("重新上架 → 上架中", status == 200 and search(keyword=title)["total"] == 1)
     check("重新上架後清掉下架理由", api("GET", f"/api/events/{event_id}", token=admin)[1]["EventRejectReason"] is None)
     status, data = api("GET", "/api/admin/events?keyword=" + urllib.parse.quote("已結束的舊展覽"), token=admin)
     ended = data["items"][0]["EventID"]
-    status, data = api("POST", f"/api/admin/events/{ended}/status", {"status": "上架中"}, token=admin)
+    status, data = api("POST", f"/api/admin/events/{ended}/status", {"status": LISTED}, token=admin)
     check("已結束的活動不能重新上架", status == 400, data.get("detail"))
 
     print("【商家下架、撤回、刪除】")
@@ -406,10 +410,10 @@ def run():
     status, data = api("PUT", f"/api/merchant/events/{new}", {**event, "title": "偷換的標題"}, token=merchant)
     check("待審核不能修改", status == 400 and "撤回" in data["detail"]
           and api("GET", f"/api/events/{new}", token=merchant)[1]["EventTitle"] == title + "（撤回）")
-    check("畫面狀態過期時不會誤撤", api("DELETE", f"/api/merchant/events/{new}?expect=" + urllib.parse.quote("上架中"), token=merchant)[0] == 409)
+    check("畫面狀態過期時不會誤撤", api("DELETE", f"/api/merchant/events/{new}?expect={LISTED}", token=merchant)[0] == 409)
     check("待審核、沒人收藏 → 刪除", remove(new)[1].get("result") == "deleted"
           and api("GET", f"/api/events/{new}", token=merchant)[0] == 404)
-    api("POST", f"/api/admin/events/{event_id}/status", {"status": "上架中"}, token=admin)
+    api("POST", f"/api/admin/events/{event_id}/status", {"status": LISTED}, token=admin)
     api("PUT", f"/api/merchant/events/{event_id}", event, token=merchant)
     check("待審核、有人收藏 → 改成已下架，收藏留著", remove(event_id)[1].get("result") == "offline"
           and any(s["EventID"] == event_id for s in api("GET", "/api/saves", token=student)[1]))
@@ -446,7 +450,7 @@ def run():
     print("【活動管理的篩選、管理員統計】")
     get = lambda q: api("GET", "/api/admin/events?page_size=200&" + q, token=admin)
     status, data = get("source=merchant")
-    check("依來源篩選：只有商家上架的", status == 200 and data["items"] and all(e["OrganizerRole"] == "商家" for e in data["items"]))
+    check("依來源篩選：只有商家上架的", status == 200 and data["items"] and all(e["OrganizerRole"] == MERCHANT for e in data["items"]))
     sample = data["items"][0]
     city = next(c for c in api("GET", "/api/options")[1]["cities"] if c["CityName"] == sample["CityName"])
     check("依縣市篩選", all(e["CityName"] == sample["CityName"] for e in get(f"city_id={city['CityID']}")[1]["items"]))
@@ -485,6 +489,46 @@ def run():
           valid.get("（測試）已過截止時間") is False and valid.get("（測試）今天稍晚截止") is True
           and valid.get("（測試）只有日期，今天截止") is True, str(valid))
 
+    print("【通知：收藏的活動即將開賣、開始、結束（前一天通知）】")
+    tomorrow = dt.datetime.combine(dt.date.today() + dt.timedelta(days=1), dt.time.min)
+    two_weeks_ago = now - dt.timedelta(days=14)
+    with pyodbc.connect("DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};DBQ=" + str(DB_COPY), autocommit=True) as conn:
+        # 明天開始、明天 10:00 開賣的單日活動（複製講座的類別、場館、上架者）
+        conn.execute("INSERT INTO EventTable (EventCategory_FK, EventVenue_FK, EventTitle, EventStartDate, EventEndDate,"
+                     " EventDataSource, EventOrganizer_FK, EventStatus_FK, EventSaleStartDate)"
+                     " SELECT EventCategory_FK, EventVenue_FK, '（測試）明天開始的講座', ?, ?, '測試資料', EventOrganizer_FK, ?, ?"
+                     " FROM EventTable WHERE EventTitle = '（測試）AI 與資料素養講座'",
+                     tomorrow, tomorrow, LISTED, tomorrow + dt.timedelta(hours=10))
+        # 兩週前收藏：明天開始的講座、今天結束的多天市集
+        for title in ("（測試）明天開始的講座", "（測試）週末文創市集"):
+            conn.execute("INSERT INTO SaveTable (SaveUser_FK, SaveEvent_FK, SaveDate)"
+                         " SELECT u.UserID, e.EventID, ? FROM UserTable AS u, EventTable AS e"
+                         " WHERE u.UserEmail = 'student@example.com' AND e.EventTitle = ?", two_weeks_ago, title)
+    time.sleep(6)
+    ids = {t: search(keyword=t)["items"][0]["EventID"] for t in ("明天開始的講座", "週末文創市集")}
+    status, data = api("GET", "/api/notifications", token=student)
+    got = {(n["EventID"], n["NotifyType_FK"]): n for n in data.get("items", [])} if status == 200 else {}
+    check("明天開賣、明天開始的活動：前一天就有通知",
+          (ids["明天開始的講座"], SALE_SOON) in got and (ids["明天開始的講座"], START_SOON) in got, str(list(got)))
+    check("單日活動不會再通知「即將結束」", (ids["明天開始的講座"], END_SOON) not in got)
+    check("多天的活動：結束前一天通知「即將結束」", (ids["週末文創市集"], END_SOON) in got)
+    check("還沒到前一天的不通知（兩天後才開賣的演唱會）", (concert, SALE_SOON) not in got)
+    check("新的通知是未讀，鈴鐺有色點（unread > 0）", data.get("unread", 0) >= 3 and not got[(ids["明天開始的講座"], SALE_SOON)]["IsRead"],
+          f"未讀 {data.get('unread')}")
+    check("通知只給使用者", api("GET", "/api/notifications", token=merchant)[0] == 403)
+    before = data["unread"]
+    status, _ = api("POST", "/api/notifications/read", {"event_id": ids["明天開始的講座"], "notify_type": SALE_SOON}, token=student)
+    data = api("GET", "/api/notifications", token=student)[1]
+    item = next(n for n in data["items"] if n["EventID"] == ids["明天開始的講座"] and n["NotifyType_FK"] == SALE_SOON)
+    check("點開通知 → 已讀，未讀少 1", status == 200 and item["IsRead"] and data["unread"] == before - 1)
+    check("未讀的排在已讀前面", [n["IsRead"] for n in data["items"]] == sorted(n["IsRead"] for n in data["items"]))
+    check("同一則重複標已讀不會出錯",
+          api("POST", "/api/notifications/read", {"event_id": ids["明天開始的講座"], "notify_type": SALE_SOON}, token=student)[0] == 200)
+    check("通知類型代碼不正確回傳 400",
+          api("POST", "/api/notifications/read", {"event_id": ids["明天開始的講座"], "notify_type": 9}, token=student)[0] == 400)
+    status, _ = api("POST", "/api/notifications/read-all", token=student)
+    check("全部標為已讀 → 沒有未讀（色點消失）", status == 200 and api("GET", "/api/notifications", token=student)[1]["unread"] == 0)
+
     print("【密碼錯太多次】")
     wrong = [api("POST", "/api/auth/login", {"email": "nobody@example.com", "password": "x"})[0] for _ in range(11)]
     check("同一個帳號錯 10 次後回傳 429", wrong == [401] * 10 + [429], str(wrong[-2:]))
@@ -493,7 +537,7 @@ def run():
     print("【各審核狀態場數】")
     status, data = api("GET", "/api/admin/events?page_size=1", token=admin)
     check("活動管理的狀態分頁有各審核狀態場數（GROUP BY），加起來等於全部",
-          set(data["counts"]) == {"待審核", "上架中", "已退回", "已下架"} and sum(data["counts"].values()) == data["total"],
+          set(data["counts"]) == {str(c) for c in (PENDING, LISTED, REJECTED, OFFLINE)} and sum(data["counts"].values()) == data["total"],
           json.dumps(data["counts"], ensure_ascii=False))
 
 

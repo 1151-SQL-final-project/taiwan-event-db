@@ -6,7 +6,7 @@
 //
 // 網頁程式分成 web/js/ 裡的幾個檔案（index.html 依序載入）：
 //   core.js 共用工具與 API　cards.js 活動卡片與插圖　home.js　search.js　event.js　saves.js　stats.js
-//   auth.js 登入與角色檢查　merchant.js 商家後台　admin.js 管理員後台　app.js（本檔）路由與啟動，最後載入
+//   auth.js 登入與角色檢查　merchant.js 商家後台　admin.js 管理員後台　notify.js 通知鈴鐺　app.js（本檔）路由與啟動，最後載入
 
 // ---------- 路由 ----------
 
@@ -42,6 +42,7 @@ async function router() {
   const [pattern, view, nav, title] = routes.find(([re]) => re.test(hash)) ?? [/^/, viewNotFound, null, "找不到頁面"];
   setTitle(title);
   setMenu(false);
+  if (me) refreshNotifications(); // 換頁時順便更新通知的色點（不用一直問後端）
   document.querySelectorAll("[data-nav]").forEach((a) => a.dataset.nav === nav ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   try {
     await view(...(hash.match(pattern) ?? []).slice(1));

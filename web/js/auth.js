@@ -3,8 +3,8 @@
 
 // ---------- 登入／註冊 ----------
 
-// 名稱欄位的說法：商家叫「商家名稱」，其他叫「暱稱」
-const nameLabelFor = (role) => (role === "商家" ? "商家名稱" : "暱稱");
+// 名稱欄位的說法：商家叫「商家名稱」，其他叫「暱稱」（role 是角色代碼，註冊表單傳來的是字串）
+const nameLabelFor = (role) => (Number(role) === ROLE.MERCHANT ? "商家名稱" : "暱稱");
 
 // 登入頁的示範帳號（db/demo_events.py 建立的假帳號）
 const DEMO_PASSWORD = "test1234";
@@ -12,10 +12,10 @@ const DEMO_ACCOUNTS = [["使用者", "student@example.com"], ["商家", "merchan
 
 async function viewLogin() {
   if (me) {
-    const home = { "商家": ["#/merchant", "前往商家後台"], "管理員": ["#/admin", "前往管理員後台"] }[me.UserRole];
-    const nameLabel = nameLabelFor(me.UserRole);
+    const home = { [ROLE.MERCHANT]: ["#/merchant", "前往商家後台"], [ROLE.ADMIN]: ["#/admin", "前往管理員後台"] }[me.UserRole_FK];
+    const nameLabel = nameLabelFor(me.UserRole_FK);
     app.innerHTML = `<section class="card auth"><h1>帳號</h1>
-      <div><b id="account-name">${esc(me.UserName)}</b> <span class="tag">${esc(me.UserRole)}</span><div class="muted">${esc(me.UserEmail)}</div></div>
+      <div><b id="account-name">${esc(me.UserName)}</b> <span class="tag">${esc(ROLE_NAME[me.UserRole_FK])}</span><div class="muted">${esc(me.UserEmail)}</div></div>
       <form class="form" id="name-form">
         <label class="field"><span>${nameLabel}</span>
           <input class="input" name="name" required maxlength="20" value="${esc(me.UserName)}"></label>
@@ -85,8 +85,8 @@ async function viewLogin() {
       <form class="form" id="register-form" hidden>
         <div><div class="chip-label">註冊身分</div>
           <div class="chips">
-            <label class="chip"><input type="radio" name="role" value="使用者" checked><span>使用者（找活動、收藏）</span></label>
-            <label class="chip"><input type="radio" name="role" value="商家"><span>商家（上架活動）</span></label>
+            <label class="chip"><input type="radio" name="role" value="${ROLE.USER}" checked><span>使用者（找活動、收藏）</span></label>
+            <label class="chip"><input type="radio" name="role" value="${ROLE.MERCHANT}"><span>商家（上架活動）</span></label>
           </div></div>
         <label class="field"><span id="name-label">暱稱</span><input class="input" name="name" required maxlength="20"></label>
         <label class="field"><span>Email</span><input class="input" name="email" type="email" required maxlength="50" autocomplete="email"></label>
@@ -118,7 +118,7 @@ async function viewLogin() {
       search.params = null; // 換帳號時清掉上一個人的搜尋條件
       toast(`歡迎，${me.UserName}`);
       const returnTo = canOpen(viewLogin.returnTo) ? viewLogin.returnTo : null; // 這個角色不能看的頁面就不回去
-      location.hash = returnTo || { "商家": "#/merchant", "管理員": "#/admin" }[me.UserRole] || "#/";
+      location.hash = returnTo || { [ROLE.MERCHANT]: "#/merchant", [ROLE.ADMIN]: "#/admin" }[me.UserRole_FK] || "#/";
       viewLogin.returnTo = null;
     } catch (err) {
       document.getElementById("auth-error").textContent = err.message;
@@ -137,24 +137,25 @@ async function viewLogin() {
 
 // 目前的角色能不能看這一頁（登入後要不要回到原本的頁面）
 function canOpen(hash) {
-  const owner = [["#/merchant", "商家"], ["#/admin", "管理員"], ["#/saves", "使用者"]].find(([path]) => hash?.startsWith(path));
-  return !!hash && (!owner || me.UserRole === owner[1]);
+  const owner = [["#/merchant", ROLE.MERCHANT], ["#/admin", ROLE.ADMIN], ["#/saves", ROLE.USER]].find(([path]) => hash?.startsWith(path));
+  return !!hash && (!owner || me.UserRole_FK === owner[1]);
 }
 
 // ---------- 後台共用 ----------
 
-// 沒登入或角色不對時顯示提示，回傳 false
+// 沒登入或角色不對時顯示提示，回傳 false（role 是角色代碼）
 function requireRole(role, returnTo) {
-  if (me?.UserRole === role) return true;
+  if (me?.UserRole_FK === role) return true;
   viewLogin.returnTo = returnTo;
-  app.innerHTML = `<div class="card empty"><h2>這一頁只開放給${esc(role)}帳號</h2>
-    <p>${me ? `目前登入的是${esc(me.UserRole)}帳號（${esc(me.UserName)}）。` : "請先登入。"}</p>
+  app.innerHTML = `<div class="card empty"><h2>這一頁只開放給${esc(ROLE_NAME[role])}帳號</h2>
+    <p>${me ? `目前登入的是${esc(ROLE_NAME[me.UserRole_FK])}帳號（${esc(me.UserName)}）。` : "請先登入。"}</p>
     <a class="btn btn-primary" href="#/login" id="switch-account">${me ? "切換帳號" : "登入／註冊"}</a></div>`;
   // 切換帳號：先登出，登入頁才會是登入表單
   document.getElementById("switch-account").addEventListener("click", () => { if (me) { logout(); search.params = null; } });
   return false;
 }
 
+// 審核狀態分頁：counts 是 {狀態代碼: 場數}，current 是目前選的代碼（字串，"" = 全部）
 const countsBar = (counts, current) => `<div class="status-tabs" role="tablist">${["", ...Object.keys(counts)].map((s) => `
   <button type="button" role="tab" data-status="${esc(s)}" aria-selected="${s === current}">
-    ${s ? esc(s) : "全部"} <span class="count">${s ? counts[s] : Object.values(counts).reduce((a, b) => a + b, 0)}</span></button>`).join("")}</div>`;
+    ${s ? esc(STATUS_NAME[s]) : "全部"} <span class="count">${s ? counts[s] : Object.values(counts).reduce((a, b) => a + b, 0)}</span></button>`).join("")}</div>`;

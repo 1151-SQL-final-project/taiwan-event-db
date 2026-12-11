@@ -4,7 +4,7 @@
     .venv\\Scripts\\python db\\build_admin_frontend.py
 
 產生的內容：
-    連結資料表   events.accdb 的 8 張資料表（資料存在後端，前端只放表單）
+    連結資料表   events.accdb 的 12 張資料表（資料存在後端，前端只放表單）
     查詢         從後端匯入 統計_、管理_、提醒_ 開頭的查詢
     表單         主選單（開啟時自動顯示）、活動管理（含優惠子表單）、場館管理、類別管理、優惠類型管理
     VBA          主選單按鈕的程式，包含「一鍵下架」（先顯示會下架幾場、確認後才執行）
@@ -33,18 +33,19 @@ AC_SAVE_YES = 1
 VIEW_SINGLE, VIEW_DATASHEET = 0, 2
 TWIP = 1440  # 1 英吋
 
-TABLES = ["CityTable", "CategoryTable", "DiscountTypeTable", "UserTable", "VenueTable", "EventTable",
-          "DiscountTable", "SaveTable"]
+TABLES = ["EventStatusTable", "UserRoleTable", "NotifyTypeTable", "CityTable", "CategoryTable", "DiscountTypeTable",
+          "UserTable", "VenueTable", "EventTable", "DiscountTable", "SaveTable", "NotificationReadTable"]
 LOOKUPS = {  # 外鍵欄位 → 下拉選單的資料來源
     "EventCategory_FK": "SELECT CategoryID, CategoryName FROM CategoryTable ORDER BY CategoryID",
     "EventVenue_FK": "SELECT VenueID, VenueName FROM VenueTable ORDER BY VenueName",
-    # 上架者只能是商家或管理員（開放資料匯入的活動掛在管理員帳號下）
-    "EventOrganizer_FK": "SELECT UserID, UserName FROM UserTable WHERE UserRole IN ('商家', '管理員') ORDER BY UserID",
+    # 上架者只能是商家（2）或管理員（3）（開放資料匯入的活動掛在管理員帳號下）
+    "EventOrganizer_FK": "SELECT UserID, UserName FROM UserTable WHERE UserRole_FK IN (2, 3) ORDER BY UserID",
+    # 審核狀態存代碼，下拉選單顯示名稱
+    "EventStatus_FK": "SELECT EventStatusID, EventStatusName FROM EventStatusTable ORDER BY EventStatusID",
     "DiscountType_FK": "SELECT DiscountTypeID, DiscountTypeName FROM DiscountTypeTable ORDER BY DiscountTypeID",
     "VenueCity_FK": "SELECT CityID, CityName FROM CityTable ORDER BY CityID",
 }
 VALUE_LISTS = {  # 固定選項的欄位 → 下拉選單（值清單）
-    "EventStatus": '"待審核";"上架中";"已退回";"已下架"',
     "CategoryGroup": '"學習類";"休閒類"',
 }
 
@@ -127,7 +128,7 @@ def build(app):
     rows = [("EventID", "活動編號", 1200), ("EventTitle", "活動名稱", 7200), ("EventCategory_FK", "類別", 2400),
             ("EventVenue_FK", "場館", 5000), ("EventStartDate", "開始日期", 1800), ("EventEndDate", "結束日期", 1800),
             ("EventOriginalPrice", "全票價格", 1800), ("EventURL", "官方網址", 7200),
-            ("EventDataSource", "資料來源", 4000), ("EventOrganizer_FK", "上架商家", 3000), ("EventStatus", "審核狀態", 1800),
+            ("EventDataSource", "資料來源", 4000), ("EventOrganizer_FK", "上架商家", 3000), ("EventStatus_FK", "審核狀態", 1800),
             ("EventSaleStartDate", "開賣時間", 2400), ("EventRejectReason", "退回理由", 7200)]
     for col, label, width in rows:
         ctl = b.field(form, col, label, left, top, width)
@@ -283,7 +284,7 @@ Option Explicit
 ' askFirst = True 時先顯示會下架幾場並請使用者確認；回傳下架的筆數。
 Public Function DeactivateEnded(ByVal askFirst As Boolean) As Long
     Dim n As Long
-    n = DCount("*", "EventTable", "EventEndDate < Date() AND EventStatus = '上架中'")
+    n = DCount("*", "EventTable", "EventEndDate < Date() AND EventStatus_FK = 2")
     If n = 0 Then
         If askFirst Then MsgBox "目前沒有需要下架的活動。", vbInformation, "一鍵下架"
         Exit Function

@@ -10,12 +10,12 @@ from fastapi import Depends, Header, HTTPException
 
 import db
 import security
+from codes import (ADMIN, END_SOON, LISTED, MERCHANT, NOTIFY_NAMES, OFFLINE, PENDING,  # noqa: F401  routes/ 從這裡匯入
+                   REJECTED, ROLE_NAMES, SALE_SOON, START_SOON, STATUS_NAMES, USER)
 
 REGIONS = ["北部", "中部", "南部", "東部", "離島"]
 CATEGORY_GROUPS = ["學習類", "休閒類"]
-PENDING, LISTED, REJECTED, OFFLINE = "待審核", "上架中", "已退回", "已下架"
-STATUSES = [PENDING, LISTED, REJECTED, OFFLINE]
-USER, MERCHANT, ADMIN = "使用者", "商家", "管理員"
+STATUSES = list(STATUS_NAMES)  # 審核狀態代碼 1～4
 # 商家上傳的活動圖片存成檔案，資料庫的 EventImageURL 只記路徑（uploads/檔名）；測試時用環境變數換成暫存資料夾
 UPLOAD_DIR = pathlib.Path(os.environ.get("EVENT_UPLOAD_DIR", db.ROOT / "web" / "uploads"))
 UPLOAD_MAX_BYTES = 5 * 1024 * 1024
@@ -113,11 +113,11 @@ def optional_user(authorization: str | None = Header(default=None)) -> dict | No
     return rows[0] if rows else None
 
 
-def require_role(*roles: str):
-    """限定角色的 API：例如 Depends(require_role("商家"))。"""
+def require_role(*roles: int):
+    """限定角色的 API：例如 Depends(require_role(MERCHANT))，角色是代碼（api/codes.py）。"""
     def checker(user: dict = Depends(current_user)) -> dict:
-        if user["UserRole"] not in roles:
-            raise HTTPException(403, f"這個功能只開放給{'、'.join(roles)}")
+        if user["UserRole_FK"] not in roles:
+            raise HTTPException(403, f"這個功能只開放給{'、'.join(ROLE_NAMES[r] for r in roles)}")
         return user
     return checker
 

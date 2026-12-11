@@ -12,14 +12,14 @@ function barChart(rows, label, value, unit, titleId) {
         <span class="bar-value">${r[value].toLocaleString("zh-TW")}</span></span>
     </div>`).join("")}</div>
     <details class="table-view"><summary>以表格檢視</summary>
-      <table class="data-table"><thead><tr><th>${{ CityRegion: "地區", CityName: "縣市", EventStatus: "審核狀態" }[label] ?? "類別"}</th><th class="num">${unit}</th></tr></thead>
+      <table class="data-table"><thead><tr><th>${{ CityRegion: "地區", CityName: "縣市", EventStatusName: "審核狀態" }[label] ?? "類別"}</th><th class="num">${unit}</th></tr></thead>
       <tbody>${rows.map((r) => `<tr><td>${esc(r[label])}</td><td class="num">${r[value]}</td></tr>`).join("")}</tbody></table>
     </details>`;
 }
 
 async function viewStats() {
   app.innerHTML = '<div class="skeleton" style="min-height: 320px"></div>';
-  const [s, adminStats] = await Promise.all([api("/api/stats"), me?.UserRole === "管理員" ? api("/api/admin/stats") : null]);
+  const [s, adminStats] = await Promise.all([api("/api/stats"), me?.UserRole_FK === ROLE.ADMIN ? api("/api/admin/stats") : null]);
   if (routeNow() !== "#/stats") return;
   const total = s.categories.reduce((sum, c) => sum + c.EventCount, 0);
   const groups = [...new Set(s.categories.map((c) => c.CategoryGroup))];
@@ -58,7 +58,7 @@ async function viewStats() {
           </li>`).join("")}
         </ol>` : '<p class="muted">還沒有人收藏</p>'}
       </section>
-      ${adminStats ? `<section class="card panel stat-admin"><h2 id="t-status">各審核狀態的活動數</h2>${barChart(adminStats.statuses, "EventStatus", "EventCount", "場", "t-status")}</section>
+      ${adminStats ? `<section class="card panel stat-admin"><h2 id="t-status">各審核狀態的活動數</h2>${barChart(adminStats.statuses, "EventStatusName", "EventCount", "場", "t-status")}</section>
       <section class="card panel stat-admin"><h2 id="t-city">各縣市上架中的活動數</h2>${barChart(adminStats.cities, "CityName", "EventCount", "場", "t-city")}</section>` : ""}
     </div>`;
   countUp(app.querySelector("[data-count-to]"));

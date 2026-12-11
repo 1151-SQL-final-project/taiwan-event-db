@@ -7,14 +7,14 @@ from pydantic import BaseModel, Field
 
 import db
 import similar
-from common import (ADMIN, LISTED, MAX_ID, OFFLINE, PENDING, REJECTED, STATUSES, auto_offline, day_start,
-                    like_pattern, load_event, require_role)
+from common import (ADMIN, LISTED, MAX_ID, MERCHANT, OFFLINE, PENDING, REJECTED, STATUS_NAMES, STATUSES, auto_offline,
+                    day_start, like_pattern, load_event, require_role)
 
 router = APIRouter()
 
 
 class StatusBody(BaseModel):
-    status: str
+    status: int  # 審核狀態代碼（api/codes.py）
     reason: str | None = Field(default=None, max_length=255)  # 退回、違規下架時必填：勾選的理由＋補充說明
 
 
@@ -29,7 +29,7 @@ ALLOWED_CHANGES = {
 
 @router.get("/api/admin/events")
 def admin_events(
-    status: str | None = None,
+    status: int | None = None,
     keyword: str | None = None,
     category_id: int | None = Query(default=None, ge=1, le=MAX_ID),
     city_id: int | None = Query(default=None, ge=1, le=MAX_ID),
@@ -41,7 +41,7 @@ def admin_events(
     page_size: int = Query(default=30, ge=1, le=200),
     _user: dict = Depends(require_role(ADMIN)),
 ):
-    """所有活動，可依審核狀態、關鍵字、類別、縣市、來源（商家上架／其他）、日期篩選。
+    """所有活動，可依審核狀態（代碼）、關鍵字、類別、縣市、來源（商家上架／其他）、日期篩選。
     排序 sort：new 最新的排前面（只看待審核時，最早送出的排前面）；start 開始日早的排前面；end 結束日早的排前面。
     打開後台時先執行自動下架，回傳 auto_offlined 是這次下架的筆數。"""
     if date_from and date_to and date_from > date_to:
@@ -51,7 +51,7 @@ def admin_events(
     if status:
         if status not in STATUSES:
             raise HTTPException(400, "審核狀態不正確")
-        conditions.append("e.EventStatus = ?")
+        conditions.append("e.EventStatus_FK = ?")
         params.append(status)
     if keyword:
         conditions.append("(e.EventTitle LIKE ? OR u.UserName LIKE ?)")
@@ -63,7 +63,8 @@ def admin_events(
         conditions.append("v.VenueCity_FK = ?")
         params.append(city_id)
     if source:
-        conditions.append("u.UserRole = '商家'" if source == "merchant" else "u.UserRole <> '商家'")
+        conditions.append("u.UserRole_FK = ?" if source == "merchant" else "u.UserRole_FK <> ?")
+        params.append(MERCHANT)
     if date_from:
         conditions.append("e.EventEndDate >= ?")
         params.append(day_start(date_from))
@@ -77,10 +78,10 @@ def admin_events(
     with db.connect() as conn:
         offlined = auto_offline(conn)
         rows = db.query(conn, sql, params)
-        counts = {r["EventStatus"]: r["EventCount"] for r in db.run(conn, "admin/stats_events_by_status")}
+        counts = {r["EventStatus_FK"]: r["EventCount"] for r in db.run(conn, "admin/stats_events_by_status")}
         items = rows[(page - 1) * page_size: page * page_size]
         for item in items:  # 待審核的活動附上可能重複的活動，審核時提醒管理員
-            if item["EventStatus"] == PENDING:
+            if item["EventStatus_FK"] == PENDING:
                 item["Similar"] = find_similar_events(conn, item["EventID"])
     return {"total": len(rows), "page": page, "page_size": page_size, "auto_offlined": offlined,
             "counts": {s: counts.get(s, 0) for s in STATUSES}, "items": items}
@@ -119,7 +120,7 @@ def admin_review_event(event_id: int = Path(ge=1, le=MAX_ID), _user: dict = Depe
         event = load_event(conn, event_id)
         return {
             "event": event,
-            "similar": find_similar_events(conn, event_id) if event["EventStatus"] == PENDING else [],
+            "similar": find_similar_events(conn, event_id) if event["EventStatus_FK"] == PENDING else [],
             "organizer_history": db.run(conn, "admin/organizer_history",
                                         organizer_id=event["EventOrganizer_FK"], event_id=event_id),
         }
@@ -141,9 +142,9 @@ def admin_set_status(body: StatusBody, event_id: int = Path(ge=1, le=MAX_ID), _u
         if not rows:
             raise HTTPException(404, "找不到這個活動")
         event = rows[0]
-        action = ALLOWED_CHANGES.get((event["EventStatus"], body.status))
+        action = ALLOWED_CHANGES.get((event["EventStatus_FK"], body.status))
         if not action:
-            raise HTTPException(400, f"「{event['EventStatus']}」的活動不能改成「{body.status}」")
+            raise HTTPException(400, f"「{STATUS_NAMES[event['EventStatus_FK']]}」的活動不能改成「{STATUS_NAMES[body.status]}」")
         if body.status == LISTED and event["EventEndDate"].date() < dt.date.today():
             raise HTTPException(400, "這場活動已經結束，不能上架")
         try:

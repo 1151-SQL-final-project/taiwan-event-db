@@ -4,14 +4,14 @@
     .venv\\Scripts\\python -m uvicorn main:app --app-dir api --reload
 然後用瀏覽器打開 http://127.0.0.1:8000 （網頁）或 http://127.0.0.1:8000/docs （API 測試頁）
 
-三種角色（UserTable.UserRole）：
+三種角色（UserTable.UserRole_FK，代碼見 api/codes.py）：
 - 使用者：查詢、收藏
 - 商家：上架、修改自己的活動與優惠，新增場館；新增或修改後一律變成「待審核」
 - 管理員：審核（通過／退回）、違規下架、重新上架、統計。管理員帳號不開放註冊
 Access 沒有使用者權限分級，所以角色權限在後端檢查（api/common.py 的 require_role）。
 
 檔案：本檔組合整個應用程式；common.py 共用常數、登入與角色檢查；
-routes/ 依功能分檔：public（不用登入）、auth（註冊登入）、saves（收藏）、merchant（商家後台）、admin（管理員後台）。
+routes/ 依功能分檔：public（不用登入）、auth（註冊登入）、saves（收藏）、notifications（通知）、merchant（商家後台）、admin（管理員後台）。
 """
 from contextlib import asynccontextmanager
 
@@ -23,7 +23,7 @@ from fastapi.staticfiles import StaticFiles
 
 import db
 from common import UPLOAD_DIR, auto_offline
-from routes import admin, auth, merchant, public, saves
+from routes import admin, auth, merchant, notifications, public, saves
 
 
 @asynccontextmanager
@@ -65,7 +65,7 @@ async def revalidate_web_files(request, call_next):
     return response
 
 
-for module in (public, auth, saves, merchant, admin):
+for module in (public, auth, saves, notifications, merchant, admin):
     app.include_router(module.router)
 
 # 商家上傳的圖片（資料夾可能不在 web/ 底下，所以另外掛；check_dir=False：還沒有人上傳時資料夾不存在）

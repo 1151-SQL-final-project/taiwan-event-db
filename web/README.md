@@ -6,11 +6,12 @@
 
 | 檔案 | 內容 |
 |---|---|
-| `js/core.js` | 共用工具（日期、票價、跳脫）、登入狀態、呼叫後端的 `api()`、選單 |
+| `js/core.js` | 共用工具（日期、票價、跳脫）、代碼（審核狀態 `STATUS`、角色 `ROLE`、通知類型 `NOTIFY`，和 `api/codes.py` 一致）、登入狀態、呼叫後端的 `api()`、選單 |
 | `js/cards.js` | 活動卡片、類別插圖、即將開賣與早鳥即將截止的活動列 |
 | `js/home.js`、`js/search.js`、`js/event.js`、`js/saves.js`、`js/stats.js` | 首頁、找活動、活動詳情、我的收藏、數據 |
 | `js/auth.js` | 登入／註冊、帳號頁、後台共用的角色檢查 |
 | `js/merchant.js`、`js/admin.js` | 商家後台、管理員後台 |
+| `js/notify.js` | 右上角的通知鈴鐺（只有使用者帳號有；有未讀時顯示色點，點開是最近的通知） |
 | `js/app.js` | 路由與啟動（最後載入，因為要用到前面所有頁面） |
 
 新增頁面時：在對應的檔案加函式，再到 `js/app.js` 的 `routes` 加一行；新增檔案要記得加進 `index.html`（放在 `js/app.js` 前面）。

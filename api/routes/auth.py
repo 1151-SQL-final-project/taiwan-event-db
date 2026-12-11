@@ -17,7 +17,7 @@ class RegisterBody(BaseModel):
     name: str = Field(min_length=1, max_length=20)
     email: str = Field(min_length=3, max_length=50)
     password: str = Field(max_length=128)  # 長度在 check_password 檢查，錯誤訊息才是中文
-    role: str = USER
+    role: int = USER  # 角色代碼：1 使用者、2 商家
 
 
 # 信箱：@ 前後都要有字、不能有空格，@ 後面要有「.」
@@ -82,7 +82,7 @@ def login(body: LoginBody, request: Request):
         raise HTTPException(401, "信箱或密碼錯誤")
     _failures.pop(key, None)
     user = rows[0]
-    return {"token": security.make_token(user["UserID"]), "user_id": user["UserID"], "role": user["UserRole"]}
+    return {"token": security.make_token(user["UserID"]), "user_id": user["UserID"], "role": user["UserRole_FK"]}
 
 
 @router.get("/api/me")

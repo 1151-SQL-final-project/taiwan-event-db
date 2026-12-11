@@ -58,7 +58,7 @@ def compare(event: dict, other: dict) -> dict | None:
                "日期重疊"]
     if event.get("EventURL") and event["EventURL"] == other.get("EventURL"):
         reasons.append("活動網址相同")
-    return {"EventID": other["EventID"], "EventTitle": other["EventTitle"], "EventStatus": other["EventStatus"],
+    return {"EventID": other["EventID"], "EventTitle": other["EventTitle"], "EventStatus_FK": other["EventStatus_FK"],
             "EventStartDate": other["EventStartDate"], "EventEndDate": other["EventEndDate"],
             "VenueName": other["VenueName"], "CityName": other["CityName"], "OrganizerName": other["OrganizerName"],
             "EventOrganizer_FK": other["EventOrganizer_FK"],

@@ -1,5 +1,5 @@
 """示範活動：由示範商家上架的活動，讓 Demo 時各種情境都有資料
-（即將開賣、早鳥即將截止、待審核、重複上架、已退回、已下架、票價未公布）。
+（即將開賣、早鳥即將截止、待審核、重複上架、已退回、已下架、票價未公布，以及示範同學的通知）。
 
 build_db.py 預設會加入（加 --with-test-events 時改用 build_test_db.py 的測試活動）。
 日期以建立資料庫當天為基準往前後推算，隨時重建都有即將開賣、早鳥即將截止的活動。
@@ -17,7 +17,7 @@ NEW_VENUES = {  # 開放資料沒有的場館：名稱 → (縣市, 地址)
 EVENTS = [
     ("光影之間－城市街拍攝影聯展", "展覽", "華山1914文化創意產業園區 華山中3館2F 拱廳", -10, 40, 250, MERCHANT, "上架中",
      "集結十二位街頭攝影師的作品，從騎樓、夜市到捷運站，記錄城市裡稍縱即逝的光影。"),
-    ("生成式 AI 與資料素養講座", "講座", "國立臺灣師範大學 綜合大樓國際會議廳", 5, 5, 0, MERCHANT, "上架中",
+    ("生成式 AI 與資料素養講座", "講座", "國立臺灣師範大學 綜合大樓國際會議廳", 1, 1, 0, MERCHANT, "上架中",
      "從日常使用 AI 工具的經驗出發，談如何判讀資料來源、避免被錯誤資訊誤導。免費入場，需事先報名。"),
     ("植鞣皮革小物手作工作坊", "工作坊", "華山1914文創園區東3B館 烏梅劇院", 12, 12, 1200, MERCHANT, "上架中",
      "兩小時完成一個植鞣皮革卡夾，材料與工具皆由現場提供，三人同行享優惠。"),
@@ -27,7 +27,7 @@ EVENTS = [
      "四天三夜的寒假營隊，白天認識望遠鏡與星圖，晚上實地觀測冬季星空。早鳥報名即將截止。"),
     ("冬日序曲－管弦樂音樂會", "音樂表演", "衛武營國家藝術文化中心音樂廳", 20, 20, 500, MERCHANT, "上架中",
      "演出柴可夫斯基〈胡桃鉗〉組曲與德弗札克〈新世界〉交響曲，提供學生票與早鳥票。"),
-    ("週末手作文創市集", "市集", "松山文創園區", -2, 0, 0, MERCHANT, "上架中",
+    ("週末手作文創市集", "市集", "松山文創園區", -2, 1, 0, MERCHANT, "上架中",
      "三十個手作品牌與在地小農進駐，現場有插畫、陶藝與香氛體驗攤位。"),
     ("秋季版畫邀請展", "展覽", "國立自然科學博物館", -90, -5, 200, ADMIN, "上架中",
      "邀請十位版畫家以「季節」為題創作，展出木刻、絹印與銅版作品。"),
@@ -50,7 +50,7 @@ EVENTS = [
 ]
 SALE_STARTS = [  # (活動標題, 距今天數, 時間)
     ("Starlight 巡迴演唱會 高雄站", 2, "12:00"),
-    ("跨年搖滾音樂祭", 10, "11:00"),
+    ("跨年搖滾音樂祭", 1, "11:00"),
     ("微光樂團 冬季專場", -7, "12:00"),
     ("冬日序曲－管弦樂音樂會", -10, "10:00"),
 ]
@@ -67,8 +67,10 @@ DISCOUNTS = [  # (活動標題, 優惠類型, 說明, 特價, 開始距今天數
     ("植鞣皮革小物手作工作坊", "團體優惠", "三人同行每人", 1000, None, None),
     ("親子科學探索營", "學生優惠", "國高中生報名優惠", 1500, None, None),
 ]
-# 示範同學收藏的活動，「我的收藏」才有早鳥截止與開賣提醒
-STUDENT_SAVES = ["星空下的天文研習營", "冬日序曲－管弦樂音樂會", "Starlight 巡迴演唱會 高雄站", "遠古巨獸－恐龍化石特展"]
+# 示範同學收藏的活動，「我的收藏」才有早鳥截止與開賣提醒；收藏時間設在兩週前。
+# 建好資料庫當天的通知：跨年搖滾音樂祭明天開賣、生成式 AI 講座明天開始、週末手作文創市集明天結束
+STUDENT_SAVES = ["星空下的天文研習營", "冬日序曲－管弦樂音樂會", "Starlight 巡迴演唱會 高雄站", "遠古巨獸－恐龍化石特展",
+                 "跨年搖滾音樂祭", "生成式 AI 與資料素養講座", "週末手作文創市集"]
 
 
 def venue_ids(db, ids):
@@ -96,7 +98,7 @@ def seed(db, ids, user_ids):
         {
             "EventTitle": title, "EventCategory_FK": ids["category"][cat], "EventVenue_FK": venues[venue],
             "EventStartDate": at(start), "EventEndDate": at(end), "EventOriginalPrice": price,
-            "EventDataSource": "商家上架" if organizer == MERCHANT else "人工建檔", "EventOrganizer_FK": user_ids[organizer], "EventStatus": status,
+            "EventDataSource": "商家上架" if organizer == MERCHANT else "人工建檔", "EventOrganizer_FK": user_ids[organizer], "EventStatus_FK": ids["status"][status],
             "EventDescription": desc, "EventSaleStartDate": sale.get(title), "EventRejectReason": REJECT_REASONS.get(title),
         }
         for title, cat, venue, start, end, price, organizer, status, desc in EVENTS
@@ -111,6 +113,7 @@ def seed(db, ids, user_ids):
         for title, kind, desc, price, s, e in DISCOUNTS
     ])
     insert_rows(db, "SaveTable", [
-        {"SaveUser_FK": user_ids["student@example.com"], "SaveEvent_FK": event_ids[title]} for title in STUDENT_SAVES
+        {"SaveUser_FK": user_ids["student@example.com"], "SaveEvent_FK": event_ids[title], "SaveDate": at(-14, "20:00")}
+        for title in STUDENT_SAVES
     ])
     return event_ids

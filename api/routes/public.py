@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import Field
 
 import db
-from common import (ADMIN, CATEGORY_GROUPS, LISTED, MAX_ID, REGIONS, REJECT_REASONS, STATUSES, TAKEDOWN_REASONS,
+from common import (ADMIN, CATEGORY_GROUPS, LISTED, MAX_ID, REGIONS, REJECT_REASONS, STATUS_NAMES, TAKEDOWN_REASONS,
                     day_start, like_pattern, load_event, optional_user)
 
 router = APIRouter()
@@ -29,7 +29,7 @@ def options():
         return {
             "regions": REGIONS,
             "category_groups": CATEGORY_GROUPS,
-            "statuses": STATUSES,
+            "statuses": [{"EventStatusID": k, "EventStatusName": v} for k, v in STATUS_NAMES.items()],
             "reject_reasons": REJECT_REASONS,
             "takedown_reasons": TAKEDOWN_REASONS,
             "cities": db.run(conn, "list_cities"),
@@ -115,8 +115,7 @@ def search_events(
     elif phase == "early_bird":
         conditions.append(
             "EXISTS (SELECT 1 FROM DiscountTable AS d3"
-            " INNER JOIN DiscountTypeTable AS t3 ON d3.DiscountType_FK = t3.DiscountTypeID"
-            " WHERE d3.DiscountEvent_FK = e.EventID AND t3.DiscountTypeName = '早鳥優惠'"
+            " WHERE d3.DiscountEvent_FK = e.EventID AND d3.DiscountType_FK = 2"  # 優惠類型代碼 2 = 早鳥優惠
             " AND d3.DiscountEndDate >= IIf(Int(d3.DiscountEndDate) = d3.DiscountEndDate, Date(), Now())"
             " AND d3.DiscountEndDate < DateAdd('d', 15, Date()))"
         )
@@ -142,8 +141,8 @@ def event_detail(event_id: int = Path(ge=1, le=MAX_ID), user: dict | None = Depe
     """一般人只看得到上架中的活動；上架的商家和管理員可以看任何狀態（審核前預覽）。"""
     with db.connect() as conn:
         event = load_event(conn, event_id)
-    can_preview = user and (user["UserRole"] == ADMIN or user["UserID"] == event["EventOrganizer_FK"])
-    if event["EventStatus"] != LISTED and not can_preview:
+    can_preview = user and (user["UserRole_FK"] == ADMIN or user["UserID"] == event["EventOrganizer_FK"])
+    if event["EventStatus_FK"] != LISTED and not can_preview:
         raise HTTPException(404, "找不到這個活動，或活動已經下架")
     return event
 

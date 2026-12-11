@@ -13,8 +13,9 @@ SQL與資料庫設計 115-1 期末專題：**探點**（臺灣活動資訊管理
 Access 表單管理後台 (db/後台.accdb，見 docs/access-form-guide.md)  ⇄  db/events.accdb
 ```
 
-資料庫共 **8 張資料表**（設計說明見 [docs/schema.md](docs/schema.md)）：
-活動類型、縣市、場館、活動、優惠類型、活動優惠、使用者、收藏紀錄。
+資料庫共 **12 張資料表**（設計說明見 [docs/schema.md](docs/schema.md)）：
+活動類型、縣市、場館、活動、優惠類型、活動優惠、使用者、收藏紀錄，
+審核狀態、使用者角色、通知類型三張代碼表（狀態和角色存代碼，SQL 比對代碼不比對文字），以及通知已讀紀錄。
 
 目前資料量：活動 1,100 筆、場館 376 個（文化部開放資料 2026/12/07 下載，加上示範商家上架的活動；同一場活動在多個場館舉辦時，每個場館各一筆）。
 其中 627 筆在 OPENTIX 售票，票價與優惠（學生、早鳥、敬老、團體）改用 OPENTIX 活動頁上的結構化資料：
@@ -24,7 +25,7 @@ Access 表單管理後台 (db/後台.accdb，見 docs/access-form-guide.md)  ⇄
 
 | 角色 | 網頁上能做的事 | 示範帳號（密碼都是 `test1234`） |
 |---|---|---|
-| 使用者 | 依地區／縣市、日期、類別（可一次選「學習類」）、優惠類型查詢；活動狀態可選進行中、即將開始／開賣、早鳥即將截止；看「即將開賣」區塊；收藏、優惠截止與開賣提醒 | `student@example.com` |
+| 使用者 | 依地區／縣市、日期、類別（可一次選「學習類」）、優惠類型查詢；活動狀態可選進行中、即將開始／開賣、早鳥即將截止；看「即將開賣」區塊；收藏、優惠截止與開賣提醒；右上角通知鈴鐺（收藏的活動即將開賣、開始、結束的前一天通知，有未讀時顯示色點） | `student@example.com` |
 | 商家 | 商家後台（以上架為主）：上架活動（含多筆優惠、開賣時間、活動圖片〔上傳檔案或貼網址〕，可從過去的活動帶入日期以外的資料）、修改自己的活動、新增場館、看被退回的理由與各狀態場數；活動用和找活動一樣的卡片呈現（含各自的收藏數），被退回的另外一列列出理由；選場館和日期時列出同場館同期間的活動，送出前若系統裡已有相似的活動會先提醒。新增或修改後一律「待審核」。選單只有商家後台、上架新活動、找活動 | `merchant@example.com` |
 | 管理員 | 管理員後台（以審核為主）：「待審核」左邊是佇列（標出疑似重複、快開始的活動），右邊直接顯示審核要看的官網、票價、優惠、介紹、重複提醒與上架者過去的紀錄，通過或退回（彈窗勾選理由）後自動跳下一場；「活動管理」搜尋所有活動做違規下架、重新上架。選單是首頁、管理員後台、找活動、數據 | `admin@example.com` |
 
@@ -56,7 +57,7 @@ Access 表單管理後台 (db/後台.accdb，見 docs/access-form-guide.md)  ⇄
 | `data/manual/` | 人工建檔的 CSV，格式見 [data/templates/README.md](data/templates/README.md) | 揚健、俊緯 |
 | `data/review/` | 清理報告 `etl_report.md`、被捨棄的資料、待人工確認的優惠、匯入錯誤 | 俊緯、揚健 |
 | `data/sheets/` | Google Sheet Query 用的攤平資料 | |
-| `docs/` | [系統建置與操作手冊](docs/setup-guide.md)、[資料表設計（8 張表）](docs/schema.md)、[Access 表單製作步驟](docs/access-form-guide.md)、[Google Sheet Query](docs/google-sheet-query.md) | 全組 |
+| `docs/` | [系統建置與操作手冊](docs/setup-guide.md)、[資料表設計（12 張表）](docs/schema.md)、[Access 表單製作步驟](docs/access-form-guide.md)、[Google Sheet Query](docs/google-sheet-query.md) | 全組 |
 | `tests/` | 自動測試：API 角色權限、網頁端對端、Access 後台 | |
 
 ## 第一次在自己電腦上執行
