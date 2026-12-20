@@ -3,7 +3,7 @@ fastapi==0.115.6
 uvicorn==0.32.1
 pyodbc==5.2.0
 pywin32==308
-esprima==4.0.1
-# --- test-only (tools/start.py stops reading here) ---
+# --- ETL and test-only (tools/start.py stops reading here) ---
+esprima==4.0.1       # etl/opentix_parse.py (only for re-downloading OPENTIX data)
 playwright==1.48.0   # tests/e2e_web.py (uses the installed Edge, no browser download)
 pillow==11.0.0       # tests/verify_access_frontend.py screenshots

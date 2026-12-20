@@ -82,13 +82,14 @@ def main():
 
     print("【專案】")
     venv = ROOT / ".venv" / "Scripts" / "python.exe"
-    report(venv.exists(), "虛擬環境 .venv", "", "python -m venv .venv，再 .venv\\Scripts\\python -m pip install -r requirements.txt")
-    for module in ["fastapi", "uvicorn", "pyodbc", "win32com.client", "esprima"]:
+    private = ROOT / ".python" / "python.exe"  # 一鍵環境建置下載的 Python 免安裝版
+    report(venv.exists() or private.exists(), "執行環境 .python 或 .venv", "", "雙擊「一鍵環境建置.bat」")
+    for module in ["fastapi", "uvicorn", "pyodbc", "win32com.client"]:
         try:
             importlib.import_module(module)
             report(True, f"套件 {module}")
         except ImportError:
-            report(None if not sys.prefix.endswith(".venv") else False, f"套件 {module}", "未安裝",
+            report(None if not sys.prefix.endswith((".venv", ".python")) else False, f"套件 {module}", "未安裝",
                    ".venv\\Scripts\\python -m pip install -r requirements.txt")
     db = ROOT / "db" / "events.accdb"
     report(db.exists(), "資料庫 db\\events.accdb", "", ".venv\\Scripts\\python db\\build_db.py")

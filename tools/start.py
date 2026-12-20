@@ -1,17 +1,18 @@
 """一鍵啟動探點：由專題資料夾的「啟動探點.bat」（或桌面捷徑）執行，不用自己打指令。
 
 依序做這些事，已經做過的會跳過：
-1. 第一次執行：建立虛擬環境 .venv 並安裝執行需要的套件（約 1–2 分鐘，需要網路）；
-   上次安裝到一半中斷（例如斷網）時，會自動補裝
+1. 第一次執行：安裝執行需要的套件（約 1–2 分鐘，需要網路）；上次安裝到一半中斷（例如斷網）時，會自動補裝。
+   有 .python（一鍵環境建置.bat 下載的 Python 免安裝版）就裝在裡面，否則建立虛擬環境 .venv
 2. 沒有資料庫時：產生資料庫 db\\events.accdb（約 1 分鐘）；已經有資料庫就只檢查結構是不是最新的
 3. 啟動網站，等網站準備好後自動用瀏覽器打開；關掉這個視窗就會停止網站
-   （用完要清掉 .venv 等啟動時產生的檔案：關掉視窗後雙擊「清除啟動資料.bat」）
+   （用完要還原到建置前的狀態：雙擊「一鍵環境復原.bat」）
    如果 8000 已經有探點在跑（例如重複點了捷徑），就直接打開瀏覽器；
    8000 被其他程式佔用時，自動改用 8001～8010 中第一個可以用的
 
 另外：
     python tools\\start.py --shortcut     在桌面建立「探點」捷徑（建立桌面捷徑.bat 就是執行這個）
     python tools\\start.py --port 8001    指定連接埠（指定後就不會自動換）
+    python tools\\start.py --check-only   只安裝套件並檢查 Access 驅動程式（有：結束代碼 0；沒有：3），不啟動網站
 只用 Python 內建模組，還沒建虛擬環境時也能執行。
 """
 import argparse
@@ -28,6 +29,7 @@ import webbrowser
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 VENV_PYTHON = ROOT / ".venv" / "Scripts" / "python.exe"
+PRIVATE_PYTHON = ROOT / ".python" / "python.exe"  # 一鍵環境建置下載的 Python 免安裝版（不裝到系統）
 DB_FILE = ROOT / "db" / "events.accdb"
 ICON = ROOT / "tools" / "tandian.ico"
 PORTS = range(8000, 8011)  # 沒指定 --port 時，從 8000 開始依序找可以用的連接埠
@@ -62,31 +64,47 @@ def runtime_requirements() -> list[str]:
     return packages
 
 
-def in_venv() -> bool:
-    return pathlib.Path(sys.prefix).resolve() == (ROOT / ".venv").resolve()
+def runtime_python() -> pathlib.Path:
+    """執行網站用的 Python：有 .python（免安裝版）用它，否則用虛擬環境 .venv。"""
+    return PRIVATE_PYTHON if PRIVATE_PYTHON.exists() else VENV_PYTHON
 
 
-def packages_ready() -> bool:
-    """虛擬環境裡執行網站需要的套件都裝好了嗎（上次安裝到一半斷網時，.venv 在但套件不齊）。"""
+def in_runtime() -> bool:
+    prefix = pathlib.Path(sys.prefix).resolve()
+    return prefix in ((ROOT / ".venv").resolve(), (ROOT / ".python").resolve())
+
+
+def packages_ready(python: pathlib.Path) -> bool:
+    """執行網站需要的套件都裝好了嗎（上次安裝到一半斷網時，Python 在但套件不齊）。"""
     check = "import fastapi, uvicorn, pyodbc, win32com.client"
-    return subprocess.run([str(VENV_PYTHON), "-c", check], cwd=ROOT, capture_output=True).returncode == 0
+    return subprocess.run([str(python), "-c", check], cwd=ROOT, capture_output=True).returncode == 0
 
 
 def ensure_venv():
-    """還沒有虛擬環境就建立；套件不齊就安裝；然後改用虛擬環境的 Python 重新執行本程式。"""
-    if not in_venv() and not VENV_PYTHON.exists():
+    """準備執行網站用的 Python（沒有 .python 也沒有 .venv 就建立虛擬環境）；套件不齊就安裝；
+    然後改用那個 Python 重新執行本程式。"""
+    python = runtime_python()
+    if not in_runtime() and not python.exists():
         if sys.version_info < (3, 10):
-            stop(f"Python 版本太舊（{sys.version.split()[0]}）", "請安裝 Python 3.12（python.org），安裝時勾選 Add python.exe to PATH")
+            stop(f"Python 版本太舊（{sys.version.split()[0]}）", "請改用「一鍵環境建置.bat」，會自動下載 Python")
         step("第一次執行：建立虛擬環境")
         run([sys.executable, "-m", "venv", str(ROOT / ".venv")], "建立虛擬環境失敗")
-    if not packages_ready():
+    if not packages_ready(python):
         step("安裝執行需要的套件（約 1–2 分鐘，需要網路）")
-        run([str(VENV_PYTHON), "-m", "pip", "install", "--disable-pip-version-check", *runtime_requirements()],
+        # --no-cache-dir：不在專題資料夾以外留下載快取，一鍵環境復原才能完全還原
+        # --only-binary：全部用編好的套件，不在這台電腦上編譯（沒有編譯器時才不會卡住）
+        run([str(python), "-m", "pip", "install", "--disable-pip-version-check", "--no-cache-dir",
+             "--no-warn-script-location", "--only-binary", ":all:", *runtime_requirements()],
             "安裝套件失敗", "請確認有網路，再重新執行（會從還沒裝好的套件接著裝）")
-    if in_venv():
+    if in_runtime():
         return
     # Windows 的 os.execv 不會真的取代目前的程式，改用子程式執行並等它結束
-    sys.exit(subprocess.run([str(VENV_PYTHON), str(pathlib.Path(__file__).resolve()), *sys.argv[1:]]).returncode)
+    sys.exit(subprocess.run([str(python), str(pathlib.Path(__file__).resolve()), *sys.argv[1:]]).returncode)
+
+
+def has_access_driver() -> bool:
+    import pyodbc  # 執行網站用的 Python 裡才有
+    return any("accdb" in d.lower() for d in pyodbc.drivers())
 
 
 def ensure_database():
@@ -101,11 +119,10 @@ def ensure_database():
         if "已更新" in result.stdout:
             print("\n" + result.stdout.strip())
         return
-    import pyodbc  # 虛擬環境裡才有
-    if not any("accdb" in d.lower() for d in pyodbc.drivers()):
+    if not has_access_driver():
         bits = 64 if sys.maxsize > 2**32 else 32
         stop("找不到 Access 資料庫驅動程式",
-             f"請安裝 Microsoft Access Database Engine 2016（{bits} 位元，要和 Python 相同），或含 Access 的 Office")
+             f"雙擊「一鍵環境建置.bat」會自動安裝；或自己安裝 Microsoft Access Database Engine 2016（{bits} 位元，要和 Python 相同）")
     step("第一次執行：產生資料庫（約 1 分鐘）")
     run([sys.executable, str(ROOT / "db" / "build_db.py")], "產生資料庫失敗",
         "多半是 Python 和 Office 的位元數不一致；若 Access 正開著 events.accdb，請先關掉")
@@ -199,12 +216,17 @@ def main():
     parser.add_argument("--port", type=int, help="指定連接埠（不指定就從 8000 開始找可以用的）")
     parser.add_argument("--no-browser", action="store_true", help="不要自動打開瀏覽器")
     parser.add_argument("--shortcut", action="store_true", help="在桌面建立捷徑")
+    parser.add_argument("--check-only", action="store_true", help="只安裝套件並檢查 Access 驅動程式，不啟動網站")
     args = parser.parse_args()
     if args.shortcut:
         make_shortcut()
         return
     print(f"探點｜專題資料夾：{ROOT}")
     ensure_venv()
+    if args.check_only:
+        found = has_access_driver()
+        print("✓ 套件已安裝；Access 資料庫驅動程式：" + ("有" if found else "沒有"))
+        sys.exit(0 if found else 3)
     ensure_database()
     serve([args.port] if args.port else PORTS, not args.no_browser)
 

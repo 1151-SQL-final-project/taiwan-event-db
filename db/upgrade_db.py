@@ -23,6 +23,8 @@ import sys
 
 import win32com.client
 
+# Python 免安裝版（.python）不會自動把程式所在的資料夾加進搜尋路徑，自己加
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from schema import (DB_TEXT, RELATIONS, ROLE_NAMES, STATUS_NAMES, TABLES, code_rule, create_relation, set_code_lookup,
                     set_property)
 
