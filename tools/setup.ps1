@@ -1,4 +1,5 @@
 ﻿# 一鍵環境建置（由「一鍵環境建置.bat」執行）：在 Windows 上準備好執行探點需要的一切，然後啟動網站。
+# 之後每次要開網站也是執行它：已經建置好的步驟會跳過，約 10 秒就會啟動。
 #
 # 會做的事（已經做過的會跳過）：
 #   1. 下載 Python 3.12 免安裝版（python.org 官方 embeddable 版）到專題資料夾的 .python\
@@ -6,10 +7,10 @@
 #   2. 安裝執行網站需要的套件到 .python\ 裡（不留下載快取）
 #   3. 檢查 Access 資料庫驅動程式；沒有的話下載並安裝 Microsoft Access Database Engine 2016
 #      （需要系統管理員權限，會跳出 Windows 的確認視窗），並記錄「是這個腳本裝的」，一鍵環境復原時會移除
-#   4. 啟動網站並用瀏覽器打開（-NoStart：只建置，不啟動）
+#   4. 啟動網站並用瀏覽器打開（-NoStart：只建置，不啟動；-NoBrowser：不打開瀏覽器；-Port 8001：指定連接埠）
 # 下載的檔案和紀錄放在 .setup\，一鍵環境復原（tools\restore.ps1）會依紀錄把環境還原到建置前。
 # 這個檔案用 UTF-8（含 BOM）存檔，Windows PowerShell 5.1 才讀得懂中文。
-param([switch]$NoStart)
+param([switch]$NoStart, [switch]$NoBrowser, [int]$Port = 0)
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"  # 不顯示下載進度條，下載快很多
@@ -21,6 +22,7 @@ $SetupDir = Join-Path $Root ".setup"
 $Downloads = Join-Path $SetupDir "downloads"
 $PyDir = Join-Path $Root ".python"
 $Py = Join-Path $PyDir "python.exe"
+$VenvPy = Join-Path $Root ".venv\Scripts\python.exe"  # 開發時自己建的虛擬環境（有就沿用，不另外下載 Python）
 $PyVersion = "3.12.10"
 
 function Step($msg) { Write-Host ""; Write-Host "▶ $msg" -ForegroundColor Cyan }
@@ -64,6 +66,9 @@ New-Item -ItemType Directory -Force -Path $SetupDir | Out-Null
 # ---- 1. Python 免安裝版 ----
 if (Test-Path $Py) {
     Ok "Python 已經準備好（.python）"
+} elseif (Test-Path $VenvPy) {
+    $Py = $VenvPy
+    Ok "沿用既有的虛擬環境（.venv）"
 } else {
     $officeBits = Get-OfficeBits
     $arch = if ($officeBits -eq 32) { "win32" } else { "amd64" }
@@ -113,6 +118,9 @@ if (-not (Test-Path (Join-Path $Root "db\events.accdb"))) {
 
 # ---- 4. 啟動網站 ----
 if ($NoStart) { exit 0 }
-Step "啟動網站（關掉這個視窗就會停止網站；之後要再開，雙擊「啟動探點.bat」）"
-& $Py (Join-Path $Root "tools\start.py")
+Step "啟動網站（關掉這個視窗就會停止網站；之後要再開，再雙擊一次「一鍵環境建置.bat」）"
+$startArgs = @((Join-Path $Root "tools\start.py"))
+if ($NoBrowser) { $startArgs += "--no-browser" }
+if ($Port) { $startArgs += "--port", "$Port" }
+& $Py @startArgs
 exit $LASTEXITCODE

@@ -72,9 +72,7 @@ Access 表單管理後台 (db/後台.accdb，見 docs/access-form-guide.md)  ⇄
 python -c "import struct; print(struct.calcsize('P') * 8, 'bit')"
 ```
 
-**一鍵環境建置／復原**：雙擊 `一鍵環境建置.bat` 會下載 Python 免安裝版（放在專題資料夾的 `.python`）、安裝套件、沒有 Access 驅動程式時安裝 Access Database Engine，然後啟動網站；雙擊 `一鍵環境復原.bat` 還原到建置前的狀態。說明見 [環境建置說明.md](環境建置說明.md)。
-
-**一鍵啟動（Demo 用）**：雙擊專案資料夾裡的 `啟動探點.bat`。第一次（還沒有 `.python` 或 `.venv`）會先執行一鍵環境建置（約 2–5 分鐘，需要網路；`db\events.accdb` 不存在時也會產生資料庫），之後每次約 10 秒就會自動打開瀏覽器；關掉黑色視窗就停止網站。雙擊 `建立桌面捷徑.bat` 可以在桌面放一個「探點」捷徑。程式在 `tools\start.py`。
+**一鍵環境建置／啟動、一鍵環境復原**：雙擊 `一鍵環境建置.bat`。第一次會下載 Python 免安裝版（放在專題資料夾的 `.python`；已經有 `.venv` 就沿用）、安裝套件、沒有 Access 驅動程式時安裝 Access Database Engine（約 2–5 分鐘，需要網路；`db\events.accdb` 不存在時也會產生資料庫），然後啟動網站並打開瀏覽器；之後每次雙擊同一個檔案，約 10 秒就會啟動。關掉黑色視窗就停止網站。雙擊 `一鍵環境復原.bat` 還原到建置前的狀態。說明見 [環境建置說明.md](環境建置說明.md)。雙擊 `建立桌面捷徑.bat` 可以在桌面放一個「探點」捷徑。程式在 `tools\start.py`。
 
 要自己下指令的話，在專案資料夾開啟 PowerShell（VS Code：終端機 → 新增終端機），依序執行：
 

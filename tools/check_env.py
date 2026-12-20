@@ -112,7 +112,7 @@ def main():
         free = s.connect_ex(("127.0.0.1", 8000)) != 0
     # 被佔用也只提醒（！）：一鍵啟動會自動改用 8001～8010
     report(True if free else None, "連接埠 8000", "沒被佔用" if free else "已經有程式在用",
-           "用「啟動探點.bat」會自動改用 8001～8010；自己下 uvicorn 指令的話，加上 --port 8001")
+           "用「一鍵環境建置.bat」啟動會自動改用 8001～8010；自己下 uvicorn 指令的話，加上 --port 8001")
     edge = subprocess.run(["where", "msedge"], capture_output=True, shell=True).returncode == 0 or any(
         p.exists() for p in [pathlib.Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"),
                              pathlib.Path(r"C:\Program Files\Microsoft\Edge\Application\msedge.exe")])

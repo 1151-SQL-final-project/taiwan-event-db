@@ -1,4 +1,4 @@
-"""一鍵啟動探點：由專題資料夾的「啟動探點.bat」（或桌面捷徑）執行，不用自己打指令。
+"""啟動探點：由專題資料夾的「一鍵環境建置.bat」（tools\\setup.ps1，或桌面捷徑）執行，不用自己打指令。
 
 依序做這些事，已經做過的會跳過：
 1. 第一次執行：安裝執行需要的套件（約 1–2 分鐘，需要網路）；上次安裝到一半中斷（例如斷網）時，會自動補裝。
@@ -187,9 +187,9 @@ def serve(ports, browser: bool):
 
 
 def make_shortcut():
-    """在桌面建立「探點」捷徑，指向專題資料夾的 啟動探點.bat。
+    """在桌面建立「探點」捷徑，指向專題資料夾的 一鍵環境建置.bat（建置好之後就是啟動網站）。
     用 PowerShell 的 WScript.Shell 建立；指令用 -EncodedCommand 傳，路徑有中文或空格也沒問題。"""
-    target = ROOT / "啟動探點.bat"
+    target = ROOT / "一鍵環境建置.bat"
     q = lambda s: "'" + str(s).replace("'", "''") + "'"  # PowerShell 單引號字串
     script = (
         "[Console]::OutputEncoding = [Text.Encoding]::UTF8; "

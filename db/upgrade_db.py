@@ -14,7 +14,7 @@
 3. EventTable 的「理由」驗證規則：已退回和違規下架（已下架）的活動都可以填
 4. Access 裡存的「查詢」換成 sql/ 資料夾目前的內容
 改結構前會先備份成 events.before-upgrade-日期.accdb。
-雙擊「啟動探點.bat」時會自動執行。
+雙擊「一鍵環境建置.bat」（啟動網站）時會自動執行。
 """
 import datetime as dt
 import pathlib
