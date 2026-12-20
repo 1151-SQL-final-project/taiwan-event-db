@@ -725,11 +725,11 @@ def run(p):
 
     demo_login("admin@example.com")
     bell = page.locator("#notif-btn")
-    first_link = page.locator("#main-nav a:not([hidden])").first.bounding_box()
     box = bell.bounding_box() or {"x": 0, "width": 9999}
-    check("管理員也有通知鈴鐺：在選單左邊、外面沒有圓框", bell.is_visible() and box["x"] + box["width"] <= first_link["x"] + 1
+    last_link = page.locator("#main-nav a:not([hidden])").last.bounding_box()
+    check("管理員也有通知鈴鐺：在最右邊、外面沒有圓框", bell.is_visible() and box["x"] >= last_link["x"] + last_link["width"] - 1
           and bell.evaluate("el => getComputedStyle(el).borderTopWidth") == "0px", str(box))
-    check("有沒有鈴鐺，選單的位置都一樣（鈴鐺不佔位置）",
+    check("有沒有鈴鐺，選單的位置都一樣（鈴鐺的位置一直保留著）",
           page.evaluate("""() => { const nav = document.getElementById('main-nav'), x = nav.getBoundingClientRect().x;
             document.getElementById('notif-btn').hidden = true; const y = nav.getBoundingClientRect().x;
             document.getElementById('notif-btn').hidden = false; return Math.abs(x - y) < 1; }"""))
