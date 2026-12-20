@@ -4,8 +4,8 @@
 #   1. 停止還在執行的探點網站（專題資料夾裡的 Python）
 #   2. 刪除一鍵環境建置與啟動時產生的檔案：.python（Python 與套件）、.venv、.setup（下載的安裝檔與紀錄）、
 #      api\.secret_key（登入金鑰）、所有 __pycache__（程式快取）、web\uploads（網站上傳的圖片）、Access 的 .laccdb 鎖定檔
-#   3. 資料庫還原成建置前的樣子（一鍵環境建置第一次執行時備份在 .setup\events.before-setup.accdb）；
-#      建置前沒有資料庫的話，刪掉建置時產生的資料庫
+#   3. 資料庫保留不動（網站上新增的帳號、收藏、活動、審核結果都留著）；
+#      只刪除啟動時資料庫結構升級前留下的備份（db\events.before-upgrade-*.accdb，資料都已經在目前的資料庫裡）
 #   4. Access Database Engine 是一鍵環境建置裝的，就解除安裝（電腦原本就有的不會動）
 #   5. 移除指向這個資料夾的桌面捷徑「探點」、Access 信任位置（建立過才有）
 # -Yes：不詢問，直接還原（自動測試用）。
@@ -25,7 +25,7 @@ Write-Host "專題資料夾：$Root"
 if (-not $Yes) {
     Write-Host ""
     Write-Host "會停止探點網站，刪除建置與啟動時產生的檔案（Python、套件、登入金鑰、快取、上傳的圖片），"
-    Write-Host "把資料庫還原成建置前的樣子（網站上新增的帳號、收藏、活動都會清除），"
+    Write-Host "資料庫保留不動（網站上新增的帳號、收藏、活動都會留著），"
     Write-Host "並解除安裝由一鍵環境建置安裝的 Access Database Engine。"
     $answer = Read-Host "確定要還原嗎？輸入 Y 後按 Enter"
     if ($answer -notin "Y", "y") { Write-Host "已取消，沒有做任何變更。"; exit 0 }
@@ -54,20 +54,12 @@ if (Test-Path $aceMark) {
     if (-not $products) { Ok "已經不在這台電腦上" }
 }
 
-# ---- 3. 資料庫 ----
-Step "還原資料庫"
-$db = Join-Path $Root "db\events.accdb"
-$original = Join-Path $SetupDir "events.before-setup.accdb"
+# ---- 3. 資料庫：保留不動，只清掉鎖定檔和結構升級前的備份 ----
+Step "保留資料庫"
 Get-ChildItem (Join-Path $Root "db") -Filter "*.laccdb" -ErrorAction SilentlyContinue | Remove-Item -Force
-if (Test-Path $original) {
-    Copy-Item $original $db -Force
-    Ok "資料庫已還原成建置前的樣子"
-} elseif (Test-Path (Join-Path $SetupDir "created_db.txt")) {
-    Remove-Item $db -Force -ErrorAction SilentlyContinue
-    Ok "已刪除建置時產生的資料庫"
-} else {
-    Ok "沒有建置前的備份（沒有執行過一鍵環境建置），保留目前的資料庫"
-}
+Get-ChildItem (Join-Path $Root "db") -Filter "events.before-upgrade-*.accdb" -ErrorAction SilentlyContinue |
+    ForEach-Object { Remove-Item $_.FullName -Force; Write-Host "  刪除結構升級前的備份 db\$($_.Name)" }
+Ok "資料庫保留不動（網站上的資料都還在）"
 
 # ---- 2. 建置與啟動時產生的檔案 ----
 Step "刪除建置與啟動時產生的檔案"
@@ -97,5 +89,5 @@ if ($left) {
     Write-Host "  關掉探點的視窗和 Access 後，再執行一次「一鍵環境復原.bat」。"
     exit 1
 }
-Ok "還原完成：已回到執行一鍵環境建置之前的狀態"
+Ok "還原完成：已回到執行一鍵環境建置之前的狀態（資料庫保留目前的資料）"
 exit 0
