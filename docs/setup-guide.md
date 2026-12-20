@@ -115,7 +115,7 @@ python -m venv .venv
 | 8 張資料表與資料 | 左側「資料表」：`CategoryTable`、`CityTable`、`VenueTable`、`EventTable`、`DiscountTypeTable`、`DiscountTable`、`UserTable`、`SaveTable` |
 | 欄位型態、驗證規則、查閱欄位 | 在資料表上按右鍵 →「設計檢視」 |
 | 資料表關聯（ER） | 「資料庫工具」→「資料庫關聯圖」（第一次打開可按「所有關聯」顯示全部） |
-| 系統用到的 SQL（共 49 個） | 左側「查詢」：`查_`（使用者）、`商家_`、`管理_`、`統計_`、`提醒_`、`通知_` 開頭。雙擊即可執行，有參數的會跳出「請輸入 …」的輸入框 |
+| 系統用到的 SQL（共 52 個） | 左側「查詢」：`查_`（使用者）、`商家_`、`管理_`、`統計_`、`提醒_`、`通知_` 開頭。雙擊即可執行，有參數的會跳出「請輸入 …」的輸入框 |
 
 例如雙擊 `統計_熱門收藏排行` 會執行 JOIN＋GROUP BY＋TOP 10；右鍵 →「SQL 檢視」可以看到 SQL 本身。同樣的 SQL 也放在專題資料夾的 `sql\` 裡，一個查詢一個檔案。
 
@@ -143,8 +143,8 @@ python -m venv .venv
 
 | 指令 | 測什麼 | 項目數 | 時間 |
 | --- | --- | --- | --- |
-| `.venv\Scripts\python tests\api_roles.py` | 後端：三種角色的權限，上架 → 審核（含退回理由）→ 收藏 → 下架流程、開賣時間、重複提醒 | 153 | 約 1 分鐘 |
-| `.venv\Scripts\python tests\e2e_web.py` | 網頁：用電腦上的 Edge 實際操作，含退回彈窗、重複提醒、即將開賣、手機寬度與深淺色 | 181 | 約 3 分鐘 |
+| `.venv\Scripts\python tests\api_roles.py` | 後端：三種角色的權限，上架 → 審核（含退回理由）→ 收藏 → 下架流程、開賣時間、重複提醒 | 178 | 約 1 分鐘 |
+| `.venv\Scripts\python tests\e2e_web.py` | 網頁：用電腦上的 Edge 實際操作，含退回彈窗、重複提醒、即將開賣、手機寬度與深淺色 | 192 | 約 3 分鐘 |
 | `.venv\Scripts\python tests\verify_access_frontend.py` | Access 後台（需先產生 `後台.accdb`）；測試時 Access 視窗會短暫出現 | 18 | 約 1 分鐘 |
 
 **更新開放資料**：專題附的是 2026/12/07 下載、整理好的資料。要改用最新的文化部資料，依序執行（需要網路，全部約 15 分鐘）：

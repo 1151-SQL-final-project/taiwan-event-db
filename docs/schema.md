@@ -43,7 +43,16 @@ v2 提案中其他確認過的規則都保留：`EventOriginalPrice` 可空值�
      同一場活動的開賣、開始、結束通知發生在不同天，所以一個時間就夠用。
    - 規則：活動上架中；通知日（前一天）在 6 天前到今天之間；收藏時間早於開賣／開始／結束；單日活動只通知「即將開始」。
 
-舊的 `events.accdb` 不用重建：`db/upgrade_db.py`（啟動時自動執行）會先備份，再把文字換成代碼、加上通知已讀時間，資料都保留
+3. **商家、管理員的通知**（同一個鈴鐺，12/20 加入，一樣不另外建表）：
+   - 商家：自己的活動最近 7 天內「通過上架、被退回、違規下架」，附上管理員填的理由（`sql/merchant/notifications.sql`）；
+     商家自己下架、活動結束自動下架不通知。管理員：商家送來、還在等審核的活動（`sql/admin/notifications.sql`），審核完就消失。
+   - 要知道「什麼時候」被審核，`EventTable` 加一個欄位 `EventStatusDate`（審核狀態更新時間，預設 `Now()`）：
+     送審、通過、退回、下架的 UPDATE 都把它設成 `Now()`。
+   - 已讀記在帳號上：`UserTable` 加一個欄位 `UserNotifyReadDate`（通知已讀時間），審核狀態更新時間不晚於它就算已讀；
+     點開任一則通知或「全部標為已讀」都把它設成現在（`sql/mark_user_notifications_read.sql`）。
+   - 通知類型代碼：4 通過上架、5 被退回、6 違規下架、7 待審核（和 1～3 一樣是查詢算出來的常數）。
+
+舊的 `events.accdb` 不用重建：`db/upgrade_db.py`（啟動時自動執行）會先備份，再把文字換成代碼、加上通知用的時間欄位，資料都保留
 （12/11 曾另外建 4 張代碼與已讀紀錄表的版本，也會搬回 8 張表）。
 
 ## 8 張表
@@ -53,10 +62,10 @@ v2 提案中其他確認過的規則都保留：`EventOriginalPrice` 可空值�
 | `CategoryTable` | 活動類型 | `CategoryGroup`：學習類（展覽、講座、工作坊、科普展覽、研習營隊）／休閒類 |
 | `CityTable` | 22 個縣市 | `CityRegion`：北部、中部、南部、東部、離島 |
 | `VenueTable` | 場館 | 地址只記在這裡；`VenueCity_FK` |
-| `EventTable` | 活動（系統核心） | `EventVenue_FK`、`EventOrganizer_FK`（上架商家）、`EventStatus`（審核狀態代碼 1～4）、`EventSaleStartDate`（開賣時間）、`EventRejectReason`（退回理由） |
+| `EventTable` | 活動（系統核心） | `EventVenue_FK`、`EventOrganizer_FK`（上架商家）、`EventStatus`（審核狀態代碼 1～4）、`EventSaleStartDate`（開賣時間）、`EventRejectReason`（退回理由）、`EventStatusDate`（審核狀態更新時間） |
 | `DiscountTypeTable` | 優惠類型 | 學生優惠、早鳥優惠、敬老優惠、團體優惠 |
 | `DiscountTable` | 活動優惠 | `DiscountPrice`、`DiscountStartDate`、`DiscountEndDate` |
-| `UserTable` | 帳號 | `UserName`（暱稱；商家是商家名稱）、`UserRole`（角色代碼 1～3）；`UserPasswordHash`。10/30 刪除 `UserDefaultCity_FK`（預設查詢縣市） |
+| `UserTable` | 帳號 | `UserName`（暱稱；商家是商家名稱）、`UserRole`（角色代碼 1～3）；`UserPasswordHash`；`UserNotifyReadDate`（商家、管理員的通知已讀時間）。10/30 刪除 `UserDefaultCity_FK`（預設查詢縣市） |
 | `SaveTable` | 收藏紀錄 | `SaveUser_FK`＋`SaveEvent_FK` 複合唯一索引；`SaveNotifyReadDate`（通知已讀時間） |
 
 關係：縣市 1─N 場館 1─N 活動（縣市和使用者之間已經沒有關聯）；類型 1─N 活動；活動 1─N 優惠 N─1 優惠類型；

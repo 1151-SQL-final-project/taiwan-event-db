@@ -67,24 +67,26 @@ h2 { font-size: 1.15rem; }
 /* ---------- 頂端列 ---------- */
 .topbar { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--surface) 88%, transparent);
   backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top, 0px); }
-.topbar-inner { max-width: 1080px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.topbar-inner { position: relative; max-width: 1080px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 1.25rem; letter-spacing: .08em; color: var(--text); text-decoration: none; }
 .brand-logo { width: 34px; height: 34px; padding: 2px; border-radius: 50%; background: var(--logo-plate); }
-.nav { display: flex; gap: 4px; margin-left: auto; flex-wrap: wrap; }
+.nav { display: flex; gap: 4px; flex-wrap: wrap; }
 .nav a { padding: 6px 12px; border-radius: 999px; color: var(--text-2); text-decoration: none; }
 .nav a:hover { background: var(--surface-2); }
 .nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
 
-/* 通知鈴鐺：在選單的右邊（手機在「選單」按鈕的右邊）；有未讀時右上角一個色點，不顯示數字 */
-.nav { order: 1; }
-.notif { order: 2; position: relative; }
-.notif-btn { position: relative; display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--line);
-  border-radius: 50%; background: var(--surface); color: var(--text-2); cursor: pointer; }
-.notif-btn:hover, .notif-btn[aria-expanded="true"] { background: var(--surface-2); color: var(--text); }
-.notif-btn .icon { width: 20px; height: 20px; }
-.notif-dot { position: absolute; top: 5px; right: 6px; width: 10px; height: 10px; border-radius: 50%;
+/* 通知鈴鐺：在選單（手機是「選單」按鈕）的左邊。鈴鐺的位置寬度是 0、往左邊凸出去，所以有沒有鈴鐺，
+   選單和按鈕都在同一個位置（margin-right 抵掉和選單之間的間距）。有未讀時右上角一個色點，不顯示數字 */
+.notif { order: 1; flex: none; width: 0; min-width: 0; margin-left: auto; margin-right: -16px;
+  display: flex; justify-content: flex-end; align-items: center; }
+.nav, .menu-btn { order: 2; }
+.notif-btn { flex: none; position: relative; display: grid; place-items: center; width: 32px; height: 32px; margin-right: 2px;
+  padding: 0; border: 0; border-radius: 6px; background: none; color: var(--text-2); cursor: pointer; }
+.notif-btn:hover, .notif-btn[aria-expanded="true"] { color: var(--text); }
+.notif-btn .icon { width: 21px; height: 21px; }
+.notif-dot { position: absolute; top: 4px; right: 5px; width: 9px; height: 9px; border-radius: 50%;
   background: var(--brand-2); box-shadow: 0 0 0 2px var(--surface); }
-.notif-panel { position: absolute; right: 0; top: calc(100% + 8px); width: min(360px, calc(100vw - 32px)); z-index: 20;
+.notif-panel { position: absolute; right: 16px; top: calc(100% - 2px); width: min(360px, calc(100vw - 32px)); z-index: 20;
   padding: 6px 0; max-height: min(70vh, 480px); overflow-y: auto; }
 .notif-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; }
 .notif-head b { font-size: 1rem; }
@@ -94,7 +96,8 @@ h2 { font-size: 1.15rem; }
 .notif-item.is-unread { background: var(--accent-soft); }
 .notif-item.is-unread:hover { background: color-mix(in srgb, var(--accent-soft) 80%, var(--surface-2)); }
 .notif-item > .icon { flex: none; width: 1.3em; height: 1.3em; margin-top: 2px; color: var(--accent-ink); }
-.notif-item.is-end > .icon { color: var(--warn); }
+.notif-item.is-warn > .icon { color: var(--warn); }
+.notif-reason { color: var(--text-2); }
 .notif-text { min-width: 0; display: grid; gap: 2px; }
 .notif-text .notif-what { font-weight: 600; }
 .notif-text .notif-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -104,7 +107,7 @@ h2 { font-size: 1.15rem; }
 .notif-foot { padding: 8px 16px 6px; border-top: 1px solid var(--line); margin-top: 4px; }
 
 /* 手機：選單收在按鈕裡，不會折成兩行 */
-.menu-btn { display: none; margin-left: auto; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px;
+.menu-btn { display: none; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px;
   background: var(--surface); cursor: pointer; }
 @media (max-width: 640px) {
   .menu-btn { display: block; }

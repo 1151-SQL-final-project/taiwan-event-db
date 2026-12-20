@@ -28,9 +28,9 @@
         <a href="#/stats" data-nav="stats" data-roles="guest,使用者,管理員">數據</a>
         <a href="#/login" data-nav="login" id="nav-account">登入</a>
       </nav>
-      <!-- 通知鈴鐺（只有使用者帳號看得到）：收藏的活動即將開賣、開始、結束；有未讀時右上角顯示色點 -->
-      <div class="notif" id="notif" hidden>
-        <button type="button" class="notif-btn" id="notif-btn" aria-expanded="false" aria-controls="notif-panel" aria-label="通知">
+      <!-- 通知鈴鐺（登入後才看得到）：在選單左邊、不佔位置，有沒有鈴鐺選單都在同一個地方；有未讀時右上角顯示色點 -->
+      <div class="notif" id="notif">
+        <button type="button" class="notif-btn" id="notif-btn" aria-expanded="false" aria-controls="notif-panel" aria-label="通知" hidden>
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>
           <span class="notif-dot" id="notif-dot" hidden></span>
         </button>

@@ -5,5 +5,5 @@ UPDATE EventTable
 SET EventCategory_FK = [@category_id], EventVenue_FK = [@venue_id], EventTitle = [@title],
     EventStartDate = [@start_date], EventEndDate = [@end_date], EventOriginalPrice = [@price],
     EventURL = [@url], EventDescription = [@description], EventSaleStartDate = [@sale_start], EventImageURL = [@image_url],
-    EventStatus = 1, EventRejectReason = Null
+    EventStatus = 1, EventRejectReason = Null, EventStatusDate = Now()
 WHERE EventID = [@event_id] AND EventOrganizer_FK = [@organizer_id] AND EventStatus IN (2, 3);

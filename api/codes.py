@@ -14,6 +14,10 @@ STATUS_NAMES = {PENDING: "待審核", LISTED: "上架中", REJECTED: "已退回"
 USER, MERCHANT, ADMIN = 1, 2, 3
 ROLE_NAMES = {USER: "使用者", MERCHANT: "商家", ADMIN: "管理員"}
 
-# 通知類型（sql/notifications.sql 算出來的 NotifyType，不存在資料表裡）：收藏的活動在這些時間點的前一天通知
+# 通知類型（SQL 算出來的 NotifyType，不存在資料表裡）
+# 使用者（sql/notifications.sql）：收藏的活動在這些時間點的前一天通知
 SALE_SOON, START_SOON, END_SOON = 1, 2, 3
-NOTIFY_NAMES = {SALE_SOON: "即將開賣", START_SOON: "即將開始", END_SOON: "即將結束"}
+# 商家（sql/merchant/notifications.sql）：自己的活動審核結果；管理員（sql/admin/notifications.sql）：有活動等審核
+APPROVED, RETURNED, TAKEN_DOWN, NEW_PENDING = 4, 5, 6, 7
+NOTIFY_NAMES = {SALE_SOON: "即將開賣", START_SOON: "即將開始", END_SOON: "即將結束",
+                APPROVED: "通過上架", RETURNED: "被退回", TAKEN_DOWN: "違規下架", NEW_PENDING: "待審核"}

@@ -10,7 +10,9 @@
      NotificationReadTable：代碼搬回 EventStatus、UserRole 欄位，已讀紀錄換成收藏的通知已讀時間，
      再刪掉這 4 張表。
    兩種都會設好驗證規則（只能填代碼）和值清單查閱欄位（Access 裡顯示名稱）。
-2. SaveTable 加上「通知已讀時間」SaveNotifyReadDate（收藏通知用）
+2. SaveTable 加上「通知已讀時間」SaveNotifyReadDate（收藏通知用）；
+   EventTable 加上「審核狀態更新時間」EventStatusDate、UserTable 加上「通知已讀時間」UserNotifyReadDate
+   （商家、管理員的通知用；舊資料裡待審核的活動，審核狀態更新時間設成升級當下）
 3. EventTable 的「理由」驗證規則：已退回和違規下架（已下架）的活動都可以填
 4. Access 裡存的「查詢」換成 sql/ 資料夾目前的內容
 改結構前會先備份成 events.before-upgrade-日期.accdb。
@@ -35,6 +37,12 @@ DB_TEXT_TYPE = 10  # DAO 欄位型態：文字
 CODE_COLUMNS = [
     ("EventTable", "EventStatus", "EventStatus_FK", STATUS_NAMES),
     ("UserTable", "UserRole", "UserRole_FK", ROLE_NAMES),
+]
+# 通知用的時間欄位：(資料表, 欄位, 標題, 預設值)
+NOTIFY_COLUMNS = [
+    ("SaveTable", "SaveNotifyReadDate", "通知已讀時間", None),
+    ("EventTable", "EventStatusDate", "審核狀態更新時間", "Now()"),
+    ("UserTable", "UserNotifyReadDate", "通知已讀時間", None),
 ]
 EXTRA_TABLES = ["NotificationReadTable", "NotifyTypeTable", "EventStatusTable", "UserRoleTable"]  # 12/11 版多出來的表
 
@@ -114,14 +122,19 @@ def migrate(db) -> bool:
             db.Relations.Delete(name)
             changed = True
 
-    # 收藏的通知已讀時間
-    if "SaveNotifyReadDate" not in fields(db, "SaveTable"):
-        db.Execute("ALTER TABLE SaveTable ADD COLUMN SaveNotifyReadDate DATETIME")
-        refresh(db, "SaveTable")
-        fld = db.TableDefs("SaveTable").Fields("SaveNotifyReadDate")
-        set_property(fld, "Caption", DB_TEXT, "通知已讀時間")
-        set_property(fld, "Format", DB_TEXT, "yyyy/mm/dd hh:nn")
-        changed = True
+    # 通知用的時間欄位：收藏的通知已讀時間、活動的審核狀態更新時間、商家與管理員的通知已讀時間
+    for table, column, caption, default in NOTIFY_COLUMNS:
+        if column not in fields(db, table):
+            db.Execute(f"ALTER TABLE {table} ADD COLUMN {column} DATETIME")
+            refresh(db, table)
+            fld = db.TableDefs(table).Fields(column)
+            set_property(fld, "Caption", DB_TEXT, caption)
+            set_property(fld, "Format", DB_TEXT, "yyyy/mm/dd hh:nn")
+            if default:
+                fld.DefaultValue = default
+            if column == "EventStatusDate":  # 還在等審核的活動，管理員要收到通知
+                db.Execute("UPDATE EventTable SET EventStatusDate = Now() WHERE EventStatus = 1")
+            changed = True
     if "NotificationReadTable" in existing:  # 12/11 版的已讀紀錄 → 收藏的通知已讀時間（同一場活動取最後一次）
         rs = db.OpenRecordset("SELECT ReadUser_FK, ReadEvent_FK, MAX(ReadDate) AS LastRead FROM NotificationReadTable"
                               " GROUP BY ReadUser_FK, ReadEvent_FK")
@@ -178,7 +191,7 @@ def needs_upgrade(path: pathlib.Path) -> bool:
     try:
         return (any(not code_column_ok(db, t, c) for t, c, _fk, _codes in CODE_COLUMNS)
                 or any(t in table_names(db) for t in EXTRA_TABLES)
-                or "SaveNotifyReadDate" not in fields(db, "SaveTable")
+                or any(column not in fields(db, table) for table, column, _c, _d in NOTIFY_COLUMNS)
                 or db.TableDefs("EventTable").ValidationRule != TABLES["EventTable"]["table_rule"][0])
     finally:
         db.Close()

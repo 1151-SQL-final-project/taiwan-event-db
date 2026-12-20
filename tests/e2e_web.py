@@ -331,7 +331,7 @@ def run(p):
     page.locator("#logout").click()
     page.wait_for_timeout(500)
     check("登出", page.locator("#nav-account").inner_text() == "登入")
-    check("沒登入時沒有通知鈴鐺", page.locator("#notif").is_hidden())
+    check("沒登入時沒有通知鈴鐺", page.locator("#notif-btn").is_hidden())
     page.goto(BASE + "/#/login")
     demo = page.locator("#demo-login .demo-account")
     check("登入頁的示範帳號是三個按鈕（使用者、商家、管理員）", demo.count() == 3
@@ -356,6 +356,14 @@ def run(p):
     print("【商家上架】")
     login_as("merchant@example.com")
     check("商家登入後到商家後台", page.url.endswith("#/merchant") and page.locator("h1").inner_text() == "商家後台")
+    bell = page.locator("#notif-btn")
+    check("商家也有通知鈴鐺；活動的審核結果是未讀時有色點", bell.is_visible()
+          and waited(lambda: expect(page.locator("#notif-dot")).to_be_visible(timeout=8000)))
+    bell.click()
+    check("商家的通知：自己的活動通過上架、被退回",
+          waited(lambda: expect(page.locator("#notif-panel")).to_contain_text("通過審核，已經上架", timeout=8000))
+          and "被退回" in page.locator("#notif-panel").inner_text())
+    page.keyboard.press("Escape")
     page.goto(BASE + "/#/login")
     name_form = page.locator("#name-form")
     check("商家的帳號頁可以修改商家名稱", name_form.locator("label").inner_text().startswith("商家名稱"))
@@ -716,7 +724,26 @@ def run(p):
         page.wait_for_timeout(2500)
 
     demo_login("admin@example.com")
-    check("管理員沒有通知鈴鐺（只有使用者有收藏）", page.locator("#notif").is_hidden())
+    bell = page.locator("#notif-btn")
+    first_link = page.locator("#main-nav a:not([hidden])").first.bounding_box()
+    box = bell.bounding_box() or {"x": 0, "width": 9999}
+    check("管理員也有通知鈴鐺：在選單左邊、外面沒有圓框", bell.is_visible() and box["x"] + box["width"] <= first_link["x"] + 1
+          and bell.evaluate("el => getComputedStyle(el).borderTopWidth") == "0px", str(box))
+    check("有沒有鈴鐺，選單的位置都一樣（鈴鐺不佔位置）",
+          page.evaluate("""() => { const nav = document.getElementById('main-nav'), x = nav.getBoundingClientRect().x;
+            document.getElementById('notif-btn').hidden = true; const y = nav.getBoundingClientRect().x;
+            document.getElementById('notif-btn').hidden = false; return Math.abs(x - y) < 1; }"""))
+    bell.click()
+    pending_note = page.locator("#notif-panel .notif-item").first
+    if waited(lambda: expect(pending_note).to_be_visible(timeout=8000)):
+        note_title = pending_note.locator(".notif-title").inner_text()
+        check("管理員的通知：等待審核的活動", "等待審核" in pending_note.inner_text())
+        pending_note.click()
+        check("點待審核通知 → 管理員後台直接選好那場活動",
+              waited(lambda: expect(page.locator(".review-title h2")).to_have_text(note_title, timeout=10000))
+              and page.url.endswith("#/admin"))
+    else:
+        check("管理員的通知：等待審核的活動", False, "沒有待審核通知")
     page.goto(BASE + "/#/merchant")
     page.locator("#switch-account").click()
     check("按「切換帳號」直接看到登入表單", waited(lambda: expect(page.locator("#login-form")).to_be_visible(timeout=8000)))

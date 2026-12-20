@@ -9,7 +9,8 @@ const STATUS = { PENDING: 1, LISTED: 2, REJECTED: 3, OFFLINE: 4 };          // �
 const STATUS_NAME = { 1: "待審核", 2: "上架中", 3: "已退回", 4: "已下架" };
 const ROLE = { USER: 1, MERCHANT: 2, ADMIN: 3 };                            // 使用者角色（UserTable.UserRole）
 const ROLE_NAME = { 1: "使用者", 2: "商家", 3: "管理員" };
-const NOTIFY = { SALE: 1, START: 2, END: 3 };                               // 通知類型（sql/notifications.sql 算出來的）
+// 通知類型（SQL 算出來的）：1–3 使用者的收藏、4–6 商家的審核結果、7 管理員的待審核
+const NOTIFY = { SALE: 1, START: 2, END: 3, APPROVED: 4, RETURNED: 5, TAKEN_DOWN: 6, PENDING: 7 };
 
 // ---------- 小工具 ----------
 
@@ -148,7 +149,7 @@ function updateNav() {
   // data-roles：這個選單項目給哪些角色看（寫角色名稱；guest = 沒登入）
   const role = me ? ROLE_NAME[me.UserRole] : "guest";
   document.querySelectorAll("[data-roles]").forEach((a) => (a.hidden = !a.dataset.roles.split(",").includes(role)));
-  refreshNotifications(); // 通知鈴鐺（notify.js）：只有使用者看得到
+  refreshNotifications(); // 通知鈴鐺（notify.js）：登入後才看得到
 }
 
 let optionsCache = null;

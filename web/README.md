@@ -11,7 +11,7 @@
 | `js/home.js`、`js/search.js`、`js/event.js`、`js/saves.js`、`js/stats.js` | 首頁、找活動、活動詳情、我的收藏、數據 |
 | `js/auth.js` | 登入／註冊、帳號頁、後台共用的角色檢查 |
 | `js/merchant.js`、`js/admin.js` | 商家後台、管理員後台 |
-| `js/notify.js` | 右上角的通知鈴鐺（只有使用者帳號有；有未讀時顯示色點，點開是最近的通知） |
+| `js/notify.js` | 通知鈴鐺（登入後在選單左邊，不佔位置；使用者、商家、管理員各有自己的通知；有未讀時顯示色點） |
 | `js/app.js` | 路由與啟動（最後載入，因為要用到前面所有頁面） |
 
 新增頁面時：在對應的檔案加函式，再到 `js/app.js` 的 `routes` 加一行；新增檔案要記得加進 `index.html`（放在 `js/app.js` 前面）。

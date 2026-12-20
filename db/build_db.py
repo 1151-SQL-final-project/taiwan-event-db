@@ -224,6 +224,8 @@ QUERY_NAMES = {
     "sale_starting_soon": "提醒_即將開賣", "save_sale_reminders": "提醒_收藏活動即將開賣",
     "notifications": "通知_我的通知", "mark_notification_read": "通知_標為已讀",
     "mark_all_notifications_read": "通知_全部標為已讀",
+    "merchant/notifications": "通知_商家的通知", "admin/notifications": "通知_管理員的通知",
+    "mark_user_notifications_read": "通知_商家與管理員全部標為已讀",
     "insert_user": "新增_使用者", "update_user_name": "修改_使用者名稱", "update_user_password": "修改_使用者密碼", "insert_save": "新增_收藏", "delete_save": "刪除_收藏",
     "insert_venue": "新增_場館", "insert_discount": "新增_優惠",
     "merchant/list_my_events": "商家_我的活動", "merchant/insert_event": "商家_上架活動",

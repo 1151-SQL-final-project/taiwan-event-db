@@ -27,8 +27,8 @@ import pyodbc
 import test_db
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "api"))
-from codes import (ADMIN, END_SOON, LISTED, MERCHANT, OFFLINE, PENDING, REJECTED, SALE_SOON,  # noqa: E402  審核狀態、角色都是代碼
-                   START_SOON, USER)
+from codes import (ADMIN, APPROVED, END_SOON, LISTED, MERCHANT, NEW_PENDING, OFFLINE, PENDING, REJECTED,  # noqa: E402
+                   RETURNED, SALE_SOON, START_SOON, TAKEN_DOWN, USER)  # 審核狀態、角色、通知類型都是代碼
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PORT = 8769
@@ -518,7 +518,6 @@ def run():
     check("還沒到前一天的不通知（兩天後才開賣的演唱會）", (concert, SALE_SOON) not in got)
     check("新的通知是未讀，鈴鐺有色點（unread > 0）", data.get("unread", 0) >= 3 and not got[(ids["明天開始的講座"], SALE_SOON)]["IsRead"],
           f"未讀 {data.get('unread')}")
-    check("通知只給使用者", api("GET", "/api/notifications", token=merchant)[0] == 403)
     before = data["unread"]
     lecture = ids["明天開始的講座"]
     status, _ = api("POST", "/api/notifications/read", {"event_id": lecture}, token=student)
@@ -533,6 +532,52 @@ def run():
           api("POST", "/api/notifications/read", {"event_id": 999999}, token=student) == (200, {"read": False}))
     status, _ = api("POST", "/api/notifications/read-all", token=student)
     check("全部標為已讀 → 沒有未讀（色點消失）", status == 200 and api("GET", "/api/notifications", token=student)[1]["unread"] == 0)
+    check("沒登入沒有通知", api("GET", "/api/notifications")[0] == 401)
+
+    print("【商家、管理員的通知（不另外建表：審核狀態更新時間＋帳號的通知已讀時間）】")
+    notes = lambda who: api("GET", "/api/notifications", token=who)[1]  # noqa: E731
+    about = lambda data, i: [n["NotifyType"] for n in data["items"] if n["EventID"] == i]  # noqa: E731
+    wait = lambda: time.sleep(1.2)  # noqa: E731  Access 的時間只記到秒：已讀和下一次狀態改變要差一秒以上
+    check("新註冊的商家還沒有通知", notes(other_merchant) == {"unread": 0, "items": []})
+    api("POST", "/api/notifications/read-all", token=admin)
+    check("管理員全部標為已讀 → 沒有未讀", notes(admin)["unread"] == 0)
+    wait()
+    status, data = api("POST", "/api/merchant/events", {**event, "title": "（測試）通知用的活動"}, token=other_merchant)
+    noted = data.get("event_id")
+    data = notes(admin)
+    check("商家送審 → 管理員收到「待審核」通知（未讀）", status == 201 and about(data, noted) == [NEW_PENDING]
+          and data["unread"] == 1, str(data["unread"]))
+    api("POST", "/api/notifications/read", {"event_id": noted}, token=admin)
+    data = notes(admin)
+    check("管理員點開通知 → 全部已讀，待審核的活動還列著", data["unread"] == 0 and about(data, noted) == [NEW_PENDING])
+    wait()
+    api("POST", f"/api/admin/events/{noted}/status", {"status": REJECTED, "reason": "資料不完整"}, token=admin)
+    data = notes(other_merchant)
+    item = next((n for n in data["items"] if n["EventID"] == noted), {})
+    check("退回 → 商家收到「被退回」通知，附上理由", item.get("NotifyType") == RETURNED
+          and item.get("NotifyReason") == "資料不完整" and data["unread"] == 1, str(item))
+    check("退回後管理員的待審核通知消失", about(notes(admin), noted) == [])
+    check("別的商家看不到這則通知", about(notes(merchant), noted) == [])
+    api("POST", "/api/notifications/read-all", token=other_merchant)
+    check("商家全部標為已讀 → 沒有未讀", notes(other_merchant)["unread"] == 0)
+    wait()
+    api("PUT", f"/api/merchant/events/{noted}", {**event, "title": "（測試）通知用的活動"}, token=other_merchant)
+    data = notes(admin)
+    check("商家修改後重送 → 管理員又收到未讀的待審核通知", about(data, noted) == [NEW_PENDING]
+          and not next(n for n in data["items"] if n["EventID"] == noted)["IsRead"])
+    check("待審核時商家沒有這場的通知", about(notes(other_merchant), noted) == [])
+    wait()
+    api("POST", f"/api/admin/events/{noted}/status", {"status": LISTED}, token=admin)
+    data = notes(other_merchant)
+    check("通過 → 商家收到「通過上架」通知（未讀）", about(data, noted) == [APPROVED] and data["unread"] == 1)
+    wait()
+    api("POST", f"/api/admin/events/{noted}/status", {"status": OFFLINE, "reason": "重複上架"}, token=admin)
+    item = next((n for n in notes(other_merchant)["items"] if n["EventID"] == noted), {})
+    check("違規下架 → 商家收到「違規下架」通知，附上理由", item.get("NotifyType") == TAKEN_DOWN
+          and item.get("NotifyReason") == "重複上架", str(item))
+    api("POST", f"/api/admin/events/{noted}/status", {"status": LISTED}, token=admin)
+    api("DELETE", f"/api/merchant/events/{noted}", token=other_merchant)
+    check("商家自己下架不會通知自己", about(notes(other_merchant), noted) == [])
 
     print("【密碼錯太多次】")
     wrong = [api("POST", "/api/auth/login", {"email": "nobody@example.com", "password": "x"})[0] for _ in range(11)]

@@ -55,6 +55,15 @@ SALE_STARTS = [  # (活動標題, 距今天數, 時間)
     ("冬日序曲－管弦樂音樂會", -10, "10:00"),
 ]
 REJECT_REASONS = {"資料視覺化入門講座": "活動資訊不完整（缺少講者或報名方式）；補充：請補上講者介紹與報名連結"}
+# 審核狀態更新時間（距今天數, 時刻）：商家、管理員的通知看這個時間。沒列的活動是 20 天前審核的，不會出現在通知裡；
+# 示範商家有最近通過和被退回的通知，管理員有兩場待審核的通知
+STATUS_DATES = {
+    "冬日序曲－管弦樂音樂會": (-1, "16:20"),
+    "Starlight 巡迴演唱會 高雄站": (-3, "11:05"),
+    "資料視覺化入門講座": (-1, "10:15"),
+    "親子科學探索營": (-1, "21:40"),
+    "光影之間 城市街拍攝影聯展 2026": (-2, "14:05"),
+}
 DISCOUNTS = [  # (活動標題, 優惠類型, 說明, 特價, 開始距今天數或 None, 截止距今天數或 None)
     ("光影之間－城市街拍攝影聯展", "學生優惠", "憑學生證購票", 150, None, None),
     ("遠古巨獸－恐龍化石特展", "學生優惠", "憑學生證購買優待票", 250, None, None),
@@ -100,6 +109,7 @@ def seed(db, ids, user_ids):
             "EventStartDate": at(start), "EventEndDate": at(end), "EventOriginalPrice": price,
             "EventDataSource": "商家上架" if organizer == MERCHANT else "人工建檔", "EventOrganizer_FK": user_ids[organizer], "EventStatus": ids["status"][status],
             "EventDescription": desc, "EventSaleStartDate": sale.get(title), "EventRejectReason": REJECT_REASONS.get(title),
+            "EventStatusDate": at(*STATUS_DATES.get(title, (-20, "10:00"))),
         }
         for title, cat, venue, start, end, price, organizer, status, desc in EVENTS
     ])

@@ -4,7 +4,8 @@
   HW1_TableSchemaSketch_41411016E_修改版.xlsx（10/16 版，說明見 docs/schema.md）。
 - 12/11 依老師回饋：審核狀態、使用者角色改存代碼（數字），SQL 一律比對代碼。代碼只有固定幾個，
   不另外建對照表：欄位用驗證規則限制能填的代碼，再用「值清單」查閱欄位在 Access 裡顯示名稱。
-- 收藏通知不另外建表：通知由收藏和活動日期即時算出，已讀時間記在 SaveTable.SaveNotifyReadDate。
+- 通知不另外建表：通知由收藏、活動日期、審核狀態即時算出。使用者的已讀時間記在 SaveTable.SaveNotifyReadDate；
+  商家、管理員的通知看 EventTable.EventStatusDate（審核狀態更新時間），已讀時間記在 UserTable.UserNotifyReadDate。
 - 透過 DAO（Access 內建的資料庫引擎介面）建表，因為驗證規則、
   預設值、查閱欄位這些設定，用 SQL 的 CREATE TABLE 做不到。
 """
@@ -92,6 +93,8 @@ TABLES = {
             ("UserRole", DB_LONG, None, {
                 "caption": "使用者角色", "required": True, "default": "1", "codes": ROLE_NAMES,
             }),
+            # 商家、管理員的通知已讀時間：審核狀態更新時間比它晚的通知算未讀（使用者的通知記在收藏，見 SaveTable）
+            ("UserNotifyReadDate", DB_DATE, None, {"caption": "通知已讀時間", "format": "yyyy/mm/dd hh:nn"}),
         ],
         "unique": [["UserEmail"]],
         "index": ["UserRole"],
@@ -140,6 +143,11 @@ TABLES = {
             ("EventImageURL", DB_TEXT, 255, {"caption": "活動圖片網址"}),
             # 場次時間，只用來顯示：開始|結束;開始|結束（yyyy-mm-ddThh:nn）。組內決定不加場次表，所以不拆成資料表
             ("EventShowTimes", DB_MEMO, None, {"caption": "場次時間"}),
+            # 審核狀態最後一次改變的時間（送審、通過、退回、下架時設成現在），商家、管理員的通知用；
+            # 通知本身不存，見 sql/merchant/notifications.sql、sql/admin/notifications.sql
+            ("EventStatusDate", DB_DATE, None, {
+                "caption": "審核狀態更新時間", "default": "Now()", "format": "yyyy/mm/dd hh:nn",
+            }),
         ],
         # 開賣時間最晚是活動結束日當天（EventEndDate 存的是當天 0 點，所以比較「隔天 0 點」）
         "table_rule": ("[EventEndDate]>=[EventStartDate]"

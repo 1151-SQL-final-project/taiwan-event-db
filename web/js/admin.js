@@ -7,7 +7,7 @@
 
 // status：活動管理目前選的審核狀態代碼（字串，"" = 全部）
 const admin = { tab: "review", queue: [], current: null, similar: {}, status: "", keyword: "", items: [], total: 0, page: 1,
-  filters: {}, requestId: 0, scrollY: 0 };
+  filters: {}, requestId: 0, scrollY: 0, selectNext: null };  // selectNext：從通知點進來時要選的活動
 const ADMIN_PAGE = 30;
 // 活動管理的篩選欄位（category_id、city_id、source、date_from、date_to、sort）
 // 每個狀態（代碼）可以做的操作：[新狀態代碼, 按鈕文字, 是否要再按一次確認]
@@ -47,7 +47,11 @@ async function viewAdmin() {
     </div>
     <div id="admin-body"></div>`;
   app.querySelectorAll("[data-tab]").forEach((t) => t.addEventListener("click", () => switchAdminTab(t.dataset.tab)));
-  if (admin.tab !== "manage") return adminQueue();
+  if (admin.tab !== "manage") {  // 從通知點進來時，直接選好那場待審核的活動
+    const selectId = admin.selectNext;
+    admin.selectNext = null;
+    return adminQueue(selectId);
+  }
   // 從活動頁回來：重新讀取之前看到的筆數，再捲回原位
   const y = admin.scrollY;
   admin.scrollY = 0;

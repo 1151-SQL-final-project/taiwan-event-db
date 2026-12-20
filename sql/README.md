@@ -25,7 +25,7 @@
 「上架中而且還沒結束」（`EventStatus = 2 AND EventEndDate >= Date()`）是「公開活動」的條件，查詢、統計都用它。
 
 **審核狀態、角色、通知類型一律比對代碼，不比對中文名稱**（代碼說明見 `docs/schema.md`；代碼直接存在欄位裡，沒有另外建對照表）：
-審核狀態 1 待審核、2 上架中、3 已退回、4 已下架；角色 1 使用者、2 商家、3 管理員；通知類型 1 即將開賣、2 即將開始、3 即將結束；
+審核狀態 1 待審核、2 上架中、3 已退回、4 已下架；角色 1 使用者、2 商家、3 管理員；通知類型 1 即將開賣、2 即將開始、3 即將結束、4 通過上架、5 被退回、6 違規下架、7 待審核；
 優惠類型 2 = 早鳥優惠。用到代碼的檔案開頭有一行註解寫出代碼的意思（Access SQL 不能在行尾寫註解）。
 
 ### 使用者（查詢、收藏）
@@ -57,6 +57,7 @@
 | `notifications.sql` | 我的通知：收藏的活動即將開賣／開始／結束（前一天通知；三段 SELECT 用 UNION ALL 合併，依收藏的通知已讀時間判斷是否已讀） | `user_id` |
 | `mark_notification_read.sql` | 通知標為已讀（UPDATE 這筆收藏的 `SaveNotifyReadDate`） | `user_id`, `event_id` |
 | `mark_all_notifications_read.sql` | 通知全部標為已讀（UPDATE 這個使用者所有收藏的 `SaveNotifyReadDate`） | `user_id` |
+| `mark_user_notifications_read.sql` | 商家、管理員的通知全部標為已讀（UPDATE 帳號的 `UserNotifyReadDate`） | `user_id` |
 
 ### 商家後台（`merchant/`）與共用
 
@@ -69,6 +70,7 @@
 | `merchant/delete_event_discounts.sql` | 修改時先刪掉原本的優惠（DELETE） | `event_id` |
 | `merchant/my_stats_by_status.sql` | 狀態分頁的場數與總收藏：我的活動依審核狀態分組（GROUP BY） | `organizer_id` |
 | `merchant/venue_events_overlap.sql` | 上架表單：同場館、日期重疊的已上架活動（避免撞期） | `venue_id`, `event_id`, `start_date`, `end_date` |
+| `merchant/notifications.sql` | 商家的通知：自己的活動最近 7 天內通過上架、被退回、違規下架（看 `EventStatusDate`，已讀看 `UserNotifyReadDate`） | `user_id` |
 | `insert_discount.sql` | 新增優惠（INSERT；早鳥沒填截止日會被驗證規則擋下） | `event_id`, `discount_type_id`, `description`, `price`, `start_date`, `end_date` |
 | `list_venues.sql` | 場館下拉選單 | |
 | `insert_venue.sql` | 新增場館（商家、管理員） | `name`, `city_id`, `address` |
@@ -78,6 +80,7 @@
 | 檔案 | 用途 |
 |---|---|
 | `list_events.sql` | 所有活動＋上架商家（審核狀態、關鍵字等條件由後端接在後面） |
+| `notifications.sql` | 管理員的通知：等待審核的活動（送審時間 `EventStatusDate`，已讀看這位管理員的 `UserNotifyReadDate`） |
 | `update_event_status.sql` | 審核與下架：通過、退回、違規下架（這兩個同時記下理由 `reason`）、重新上架（UPDATE；哪些狀態能改成哪些由後端檢查） |
 | `stats_events_by_status.sql` | 各審核狀態活動數（GROUP BY） |
 | `organizer_history.sql` | 審核畫面：上架者其他活動各審核狀態的場數（GROUP BY；參數 `organizer_id`、`event_id`） |
