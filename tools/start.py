@@ -10,7 +10,7 @@
    8000 被其他程式佔用時，自動改用 8001～8010 中第一個可以用的
 
 另外：
-    python tools\\start.py --shortcut     在桌面建立「探點」捷徑（建立桌面捷徑.bat 就是執行這個）
+    python tools\\start.py --shortcut     在桌面建立「探點」捷徑
     python tools\\start.py --port 8001    指定連接埠（指定後就不會自動換）
     python tools\\start.py --check-only   只安裝套件並檢查 Access 驅動程式（有：結束代碼 0；沒有：3），不啟動網站
 只用 Python 內建模組，還沒建虛擬環境時也能執行。

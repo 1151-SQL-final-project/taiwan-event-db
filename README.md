@@ -25,9 +25,9 @@ Access 表單管理後台 (db/後台.accdb，見 docs/access-form-guide.md)  ⇄
 
 | 角色 | 網頁上能做的事 | 示範帳號（密碼都是 `test1234`） |
 |---|---|---|
-| 使用者 | 依地區／縣市、日期、類別（可一次選「學習類」）、優惠類型查詢；活動狀態可選進行中、即將開始／開賣、早鳥即將截止；看「即將開賣」區塊；收藏、優惠截止與開賣提醒；通知鈴鐺（收藏的活動即將開賣、開始、結束的前一天通知，有未讀時顯示色點；商家會收到活動通過、被退回、違規下架的通知，管理員會收到待審核的通知） | `student@example.com` |
-| 商家 | 商家後台（以上架為主）：上架活動（含多筆優惠、開賣時間、活動圖片〔上傳檔案或貼網址〕，可從過去的活動帶入日期以外的資料）、修改自己的活動、新增場館、看被退回的理由與各狀態場數；活動用和找活動一樣的卡片呈現（含各自的收藏數），被退回的另外一列列出理由；選場館和日期時列出同場館同期間的活動，送出前若系統裡已有相似的活動會先提醒。新增或修改後一律「待審核」。選單只有商家後台、上架新活動、找活動 | `merchant@example.com` |
-| 管理員 | 管理員後台（以審核為主）：「待審核」左邊是佇列（標出疑似重複、快開始的活動），右邊直接顯示審核要看的官網、票價、優惠、介紹、重複提醒與上架者過去的紀錄，通過或退回（彈窗勾選理由）後自動跳下一場；「活動管理」搜尋所有活動做違規下架、重新上架。選單是首頁、管理員後台、找活動、數據 | `admin@example.com` |
+| 使用者 | 依地區／縣市、日期、類別（可一次選「學習類」）、優惠類型查詢；活動狀態可選進行中、即將開始／開賣、早鳥即將截止；看「即將開賣」區塊；收藏、優惠截止與開賣提醒；通知鈴鐺（收藏的活動即將開賣、開始、結束的前一天通知，有未讀時顯示色點） | `student@example.com` |
+| 商家 | 商家後台（以上架為主）：上架活動（含多筆優惠、開賣時間、活動圖片〔上傳檔案或貼網址〕，可從過去的活動帶入日期以外的資料）、修改自己的活動、新增場館、看被退回的理由與各狀態場數；活動用和找活動一樣的卡片呈現（含各自的收藏數），被退回的另外一列列出理由；選場館和日期時列出同場館同期間的活動，送出前若系統裡已有相似的活動會先提醒。新增或修改後一律「待審核」；通知鈴鐺：自己的活動通過上架、被退回、違規下架時通知（附理由）。選單只有商家後台、上架新活動、找活動 | `merchant@example.com` |
+| 管理員 | 管理員後台（以審核為主）：「待審核」左邊是佇列（標出疑似重複、快開始的活動），右邊直接顯示審核要看的官網、票價、優惠、介紹、重複提醒與上架者過去的紀錄，通過或退回（彈窗勾選理由）後自動跳下一場；「活動管理」搜尋所有活動做違規下架、重新上架；通知鈴鐺：有商家送來等待審核的活動時通知，點通知直接打開那場。選單是首頁、管理員後台、找活動、數據 | `admin@example.com` |
 
 - 註冊時可以選「使用者」或「商家」；**管理員帳號不開放註冊**，由 `build_db.py` 建立。
 - Access 沒有使用者權限分級，角色權限由後端檢查（`api/common.py` 的 `require_role`）。
@@ -64,7 +64,7 @@ Access 表單管理後台 (db/後台.accdb，見 docs/access-form-guide.md)  ⇄
 
 > 給老師或第一次接觸的人：圖文步驟、測試帳號、操作流程與常見問題見 **[系統建置與操作手冊](docs/setup-guide.md)**。
 
-需要：Windows、Microsoft Office（含 Access）、[Python 3.12](https://www.python.org/downloads/)（安裝時勾選「Add python.exe to PATH」）。
+用一鍵環境建置不需要事先安裝 Python（見下面）；**自己輸入指令**時才需要：Windows、Microsoft Office（含 Access）、[Python 3.12](https://www.python.org/downloads/)（安裝時勾選「Add python.exe to PATH」）。
 
 **Office 和 Python 的位元數要一樣**（現在的 Office 幾乎都是 64 位元，Python 也裝 64 位元的就對了）。檢查方法：
 
@@ -72,7 +72,7 @@ Access 表單管理後台 (db/後台.accdb，見 docs/access-form-guide.md)  ⇄
 python -c "import struct; print(struct.calcsize('P') * 8, 'bit')"
 ```
 
-**一鍵環境建置／啟動、一鍵環境復原**：雙擊 `一鍵環境建置.bat`。第一次會下載 Python 免安裝版（放在專題資料夾的 `.python`；已經有 `.venv` 就沿用）、安裝套件、沒有 Access 驅動程式時安裝 Access Database Engine（約 2–5 分鐘，需要網路；`db\events.accdb` 不存在時也會產生資料庫），然後啟動網站並打開瀏覽器；之後每次雙擊同一個檔案，約 10 秒就會啟動。關掉黑色視窗就停止網站。雙擊 `一鍵環境復原.bat` 還原到建置前的狀態（資料庫保留，網站上的資料不會清除）。說明見 [環境建置說明.md](環境建置說明.md)。雙擊 `建立桌面捷徑.bat` 可以在桌面放一個「探點」捷徑。程式在 `tools\start.py`。
+**一鍵環境建置／啟動、一鍵環境復原**：雙擊 `一鍵環境建置.bat`。第一次會下載 Python 免安裝版（放在專題資料夾的 `.python`；已經有 `.venv` 就沿用）、安裝套件、沒有 Access 驅動程式時安裝 Access Database Engine（約 2–5 分鐘，需要網路；`db\events.accdb` 不存在時也會產生資料庫），然後啟動網站並打開瀏覽器；之後每次雙擊同一個檔案，約 10 秒就會啟動。關掉黑色視窗就停止網站。雙擊 `一鍵環境復原.bat` 還原到建置前的狀態（資料庫保留，網站上的資料不會清除）。說明見 [環境建置說明.md](環境建置說明.md)。程式在 `tools\start.py`。
 
 要自己下指令的話，在專案資料夾開啟 PowerShell（VS Code：終端機 → 新增終端機），依序執行：
 
@@ -153,10 +153,14 @@ $env:EVENT_DB_PATH = "C:\完整路徑\活動資料庫.accdb"
 | GET | `/api/stats` | 各類別上架中的活動數（加總是上架總數），熱門收藏排行 | |
 | GET | `/api/discounts/early-bird?days=14` | N 天內截止的早鳥優惠 | |
 | GET | `/api/sales/upcoming?days=14` | N 天內開賣的活動（依開賣時間排序） | |
-| POST | `/api/auth/register` | 註冊 `{name, email, password, role}`，`name` 是暱稱（商家填商家名稱），`role` 只能是「使用者」或「商家」，密碼至少 8 碼 | |
+| POST | `/api/auth/register` | 註冊 `{name, email, password, role}`，`name` 是暱稱（商家填商家名稱），`role` 是角色代碼，只能是 1（使用者）或 2（商家），密碼至少 8 碼 | |
 | POST | `/api/auth/login` | 登入 `{email, password}`，回傳 token 與角色 | |
 | GET | `/api/me` | 目前登入的帳號（含角色） | 登入 |
 | PUT | `/api/me` | 修改名稱 `{name}`（暱稱／商家名稱，最多 20 字） | 登入 |
+| PUT | `/api/me/password` | 修改密碼 `{old_password, new_password}`（要先輸入目前的密碼；示範帳號不能改） | 登入 |
+| GET | `/api/notifications` | 通知與未讀數 `{unread, items}`。使用者：收藏的活動即將開賣／開始／結束；商家：自己的活動通過上架、被退回、違規下架（最近 7 天）；管理員：等待審核的活動 | 登入 |
+| POST | `/api/notifications/read` | 點開一則通知 `{event_id}`：使用者標記這場收藏活動的通知；商家、管理員全部標為已讀 | 登入 |
+| POST | `/api/notifications/read-all` | 全部標為已讀 | 登入 |
 | GET | `/api/saves` | 我的收藏 | 使用者 |
 | GET | `/api/saves/reminders?days=7` | 我收藏的活動中，N 天內截止的優惠 | 使用者 |
 | GET | `/api/saves/sale-reminders?days=14` | 我收藏的活動中，N 天內開賣的 | 使用者 |
@@ -169,8 +173,12 @@ $env:EVENT_DB_PATH = "C:\完整路徑\活動資料庫.accdb"
 | POST | `/api/merchant/images` | 上傳活動圖片：請求內容直接是圖片檔（`Content-Type` 填 `image/jpeg`、`image/png`、`image/webp` 或 `image/gif`，5 MB 以內，會檢查檔案內容），存到 `web/uploads/`，回傳 `{url: "uploads/檔名"}` 放進 `image_url` | 商家 |
 | POST | `/api/merchant/events` | 上架活動 `{title, category_id, venue_id, start_date, end_date, price, url, description, sale_start, image_url, discounts: [{discount_type_id, price, description, start_date, end_date}]}` → 待審核 | 商家 |
 | PUT | `/api/merchant/events/{id}` | 修改自己的活動與優惠（同上格式）→ 回到待審核 | 商家 |
-| GET | `/api/admin/events` | 所有活動，參數 `status`、`keyword`、`page`、`page_size`；回傳各狀態筆數與這次自動下架的筆數 | 管理員 |
-| POST | `/api/admin/events/{id}/status` | `{status, reason}`：待審核 → 上架中（通過）／已退回（退回，`reason` 必填）；上架中 → 已下架（違規下架）；已下架 → 上架中（重新上架，已結束的不行） | 管理員 |
+| DELETE | `/api/merchant/events/{id}?expect=狀態代碼` | 撤掉自己的活動：上架中 → 已下架；待審核、已退回沒人收藏就刪除，有人收藏改成已下架。`expect` 是畫面上看到的狀態，已經變了就不動作 | 商家 |
+| GET | `/api/merchant/summary` | 我的活動依審核狀態分組的場數與總收藏 | 商家 |
+| GET | `/api/merchant/venue-events?venue_id=&start_date=&end_date=&event_id=` | 同場館、日期重疊的已上架活動（上架表單避免撞期） | 商家 |
+| GET | `/api/admin/events` | 所有活動，參數 `status`（審核狀態代碼）、`keyword`、`page`、`page_size`；回傳各狀態筆數與這次自動下架的筆數 | 管理員 |
+| POST | `/api/admin/events/{id}/status` | `{status, reason}`，`status` 是審核狀態代碼（1 待審核、2 上架中、3 已退回、4 已下架）：待審核 → 2（通過）／3（退回，`reason` 必填）；上架中 → 4（違規下架，`reason` 必填）；已下架 → 2（重新上架，已結束的不行） | 管理員 |
+| GET | `/api/admin/stats` | 數據頁的管理員區塊：各審核狀態的活動數、各縣市上架中的活動數 | 管理員 |
 | GET | `/api/admin/events/{id}/similar` | 可能重複的活動（名稱相似、日期重疊，加上同場館或同縣市），最多 5 筆。`/api/admin/events` 的待審核活動也會附上 `Similar` | 管理員 |
 | GET | `/api/admin/events/{id}/review` | 審核畫面要的資料：活動詳情（含優惠）、可能重複的活動、上架者其他活動各審核狀態的場數 | 管理員 |
 
