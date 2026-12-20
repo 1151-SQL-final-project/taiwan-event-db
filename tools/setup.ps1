@@ -9,6 +9,8 @@
 #      （需要系統管理員權限，會跳出 Windows 的確認視窗），並記錄「是這個腳本裝的」，一鍵環境復原時會移除
 #   4. 啟動網站並用瀏覽器打開（-NoStart：只建置，不啟動；-NoBrowser：不打開瀏覽器；-Port 8001：指定連接埠）
 # 下載的檔案和紀錄放在 .setup\，一鍵環境復原（tools\restore.ps1）會依紀錄把環境還原到建置前。
+# 第一次建置時先把資料庫備份到 .setup\events.before-setup.accdb（資料夾裡平常只有一個資料庫），
+# 一鍵環境復原用它把資料庫還原成建置前的樣子，再連同 .setup 一起刪掉。
 # 這個檔案用 UTF-8（含 BOM）存檔，Windows PowerShell 5.1 才讀得懂中文。
 param([switch]$NoStart, [switch]$NoBrowser, [int]$Port = 0)
 
@@ -62,6 +64,16 @@ function Get-OfficeBits {
 Write-Host "探點 一鍵環境建置" -ForegroundColor Cyan
 Write-Host "專題資料夾：$Root"
 New-Item -ItemType Directory -Force -Path $SetupDir | Out-Null
+$dbFile = Join-Path $Root "db\events.accdb"
+$dbBackup = Join-Path $SetupDir "events.before-setup.accdb"
+if (-not (Test-Path $dbBackup)) {
+    if (Test-Path $dbFile) {
+        Copy-Item $dbFile $dbBackup  # 啟動網站會改到資料庫（自動下架、註冊、收藏），先留一份建置前的
+    } elseif (-not (Test-Path (Join-Path $SetupDir "created_db.txt"))) {
+        # 建置前沒有資料庫（繳交版已附上，不會發生）：記下來，一鍵環境復原時刪掉產生的資料庫
+        Set-Content -Path (Join-Path $SetupDir "created_db.txt") -Value "資料庫由一鍵環境建置產生" -Encoding UTF8
+    }
+}
 
 # ---- 1. Python 免安裝版 ----
 if (Test-Path $Py) {
@@ -110,11 +122,6 @@ if ($check -eq 3) {
 }
 if ($check -ne 0) { Fail "套件安裝或環境檢查失敗（見上方訊息）" "請確認有網路，再執行一次" }
 Ok "環境建置完成"
-
-# 建置前就沒有資料庫的話記下來（繳交版已附上資料庫，不會發生），一鍵環境復原時會刪掉產生的資料庫
-if (-not (Test-Path (Join-Path $Root "db\events.accdb"))) {
-    Set-Content -Path (Join-Path $SetupDir "created_db.txt") -Value "資料庫由一鍵環境建置產生" -Encoding UTF8
-}
 
 # ---- 4. 啟動網站 ----
 if ($NoStart) { exit 0 }

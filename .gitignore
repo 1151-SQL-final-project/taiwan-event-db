@@ -17,8 +17,6 @@ desktop.ini
 
 # 正式資料庫由 db/build_db.py 從 CSV 產生
 db/events.accdb
-# 繳交版附的原始資料庫（一鍵環境復原用），不放進 git
-db/原始資料庫/
 # db/upgrade_db.py 改結構前的備份
 db/*.before-upgrade-*.accdb
 
@@ -46,6 +44,6 @@ db/後台.accdb
 # 線上示範版（demo/build_demo.py 產生）
 demo/site/
 
-# 一鍵環境建置下載的 Python 免安裝版、安裝檔與紀錄
+# 一鍵環境建置下載的 Python 免安裝版、安裝檔、紀錄與資料庫備份
 .python/
 .setup/
