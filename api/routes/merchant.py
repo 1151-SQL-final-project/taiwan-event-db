@@ -194,7 +194,7 @@ def merchant_similar_events(body: SimilarCheckBody, user: dict = Depends(require
                             start_date=day_start(body.start_date), end_date=day_start(body.end_date))
     event = {"EventTitle": body.title, "EventVenue_FK": body.venue_id, "CityName": venue["CityName"],
              "EventURL": (body.url or "").strip() or None}
-    visible = [c for c in candidates if c["EventStatus_FK"] == LISTED or c["EventOrganizer_FK"] == user["UserID"]]
+    visible = [c for c in candidates if c["EventStatus"] == LISTED or c["EventOrganizer_FK"] == user["UserID"]]
     return similar.find_similar(event, visible)[:5]
 
 
@@ -272,11 +272,11 @@ def merchant_remove_event(event_id: int = Path(ge=1, le=MAX_ID), expect: int | N
         event = next((e for e in mine if e["EventID"] == event_id), None)
         if event is None:
             raise HTTPException(404, "找不到這個活動，或不是你上架的活動")
-        if expect and event["EventStatus_FK"] != expect:
-            raise HTTPException(409, f"這場活動剛剛變成「{STATUS_NAMES[event['EventStatus_FK']]}」，沒有{'撤回' if expect == PENDING else '變更'}")
-        if event["EventStatus_FK"] == OFFLINE:
+        if expect and event["EventStatus"] != expect:
+            raise HTTPException(409, f"這場活動剛剛變成「{STATUS_NAMES[event['EventStatus']]}」，沒有{'撤回' if expect == PENDING else '變更'}")
+        if event["EventStatus"] == OFFLINE:
             raise HTTPException(400, "這場活動已經下架了")
-        if event["EventStatus_FK"] != LISTED and event["SaveCount"] == 0:
+        if event["EventStatus"] != LISTED and event["SaveCount"] == 0:
             db.execute(conn, "admin/delete_event", event_id=event_id)
             return {"event_id": event_id, "result": "deleted"}
         db.execute(conn, "admin/update_event_status", status=OFFLINE, reason=None, event_id=event_id)
@@ -291,9 +291,9 @@ def merchant_update_event(body: EventBody, event_id: int = Path(ge=1, le=MAX_ID)
         rows = db.run(conn, "event_detail", event_id=event_id)  # 先看能不能改，再檢查內容
         if not rows or rows[0]["EventOrganizer_FK"] != user["UserID"]:
             raise HTTPException(404, "找不到這個活動，或不是你上架的活動")
-        if rows[0]["EventStatus_FK"] == OFFLINE:
+        if rows[0]["EventStatus"] == OFFLINE:
             raise HTTPException(400, "已下架的活動不能修改，請複製成新活動")
-        if rows[0]["EventStatus_FK"] == PENDING:
+        if rows[0]["EventStatus"] == PENDING:
             raise HTTPException(400, "待審核的活動不能修改，請先撤回，改好再重新送出")
         check_event_body(body)
         check_event_refs(conn, body)

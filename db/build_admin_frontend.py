@@ -4,7 +4,7 @@
     .venv\\Scripts\\python db\\build_admin_frontend.py
 
 產生的內容：
-    連結資料表   events.accdb 的 12 張資料表（資料存在後端，前端只放表單）
+    連結資料表   events.accdb 的 8 張資料表（資料存在後端，前端只放表單）
     查詢         從後端匯入 統計_、管理_、提醒_ 開頭的查詢
     表單         主選單（開啟時自動顯示）、活動管理（含優惠子表單）、場館管理、類別管理、優惠類型管理
     VBA          主選單按鈕的程式，包含「一鍵下架」（先顯示會下架幾場、確認後才執行）
@@ -21,6 +21,9 @@ import sys
 import win32com.client
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "api"))
+from codes import STATUS_NAMES  # noqa: E402  審核狀態代碼和後端共用同一份
+
 BACKEND = ROOT / "db" / "events.accdb"
 FRONTEND = ROOT / "db" / "後台.accdb"
 
@@ -33,20 +36,22 @@ AC_SAVE_YES = 1
 VIEW_SINGLE, VIEW_DATASHEET = 0, 2
 TWIP = 1440  # 1 英吋
 
-TABLES = ["EventStatusTable", "UserRoleTable", "NotifyTypeTable", "CityTable", "CategoryTable", "DiscountTypeTable",
-          "UserTable", "VenueTable", "EventTable", "DiscountTable", "SaveTable", "NotificationReadTable"]
+TABLES = ["CityTable", "CategoryTable", "DiscountTypeTable", "UserTable", "VenueTable", "EventTable",
+          "DiscountTable", "SaveTable"]
 LOOKUPS = {  # 外鍵欄位 → 下拉選單的資料來源
     "EventCategory_FK": "SELECT CategoryID, CategoryName FROM CategoryTable ORDER BY CategoryID",
     "EventVenue_FK": "SELECT VenueID, VenueName FROM VenueTable ORDER BY VenueName",
     # 上架者只能是商家（2）或管理員（3）（開放資料匯入的活動掛在管理員帳號下）
-    "EventOrganizer_FK": "SELECT UserID, UserName FROM UserTable WHERE UserRole_FK IN (2, 3) ORDER BY UserID",
-    # 審核狀態存代碼，下拉選單顯示名稱
-    "EventStatus_FK": "SELECT EventStatusID, EventStatusName FROM EventStatusTable ORDER BY EventStatusID",
+    "EventOrganizer_FK": "SELECT UserID, UserName FROM UserTable WHERE UserRole IN (2, 3) ORDER BY UserID",
     "DiscountType_FK": "SELECT DiscountTypeID, DiscountTypeName FROM DiscountTypeTable ORDER BY DiscountTypeID",
     "VenueCity_FK": "SELECT CityID, CityName FROM CityTable ORDER BY CityID",
 }
 VALUE_LISTS = {  # 固定選項的欄位 → 下拉選單（值清單）
     "CategoryGroup": '"學習類";"休閒類"',
+}
+# 代碼欄位 → 下拉選單（值清單，兩欄：存代碼、顯示名稱）；代碼見 api/codes.py
+CODE_LISTS = {
+    "EventStatus": STATUS_NAMES,
 }
 
 
@@ -70,7 +75,7 @@ class Builder:
     def field(self, form, column: str, label: str, left: int, top: int, width: int, height: int = 360,
               section: int = AC_DETAIL, with_label: bool = True):
         """在表單上放一個綁定欄位的控制項（外鍵用下拉選單、是/否用核取方塊）。"""
-        kind = AC_COMBO if column in LOOKUPS or column in VALUE_LISTS else AC_TEXTBOX
+        kind = AC_COMBO if column in LOOKUPS or column in VALUE_LISTS or column in CODE_LISTS else AC_TEXTBOX
         ctl = self.app.CreateControl(form.Name, kind, section, "", column, left, top, width, height)
         ctl.Name = label  # 資料工作表的欄位標題會用控制項名稱
         if column in LOOKUPS:
@@ -82,6 +87,13 @@ class Builder:
         elif column in VALUE_LISTS:
             ctl.RowSourceType = "Value List"
             ctl.RowSource = VALUE_LISTS[column]
+            ctl.LimitToList = True
+        elif column in CODE_LISTS:
+            ctl.RowSourceType = "Value List"
+            ctl.RowSource = ";".join(f'{code};"{name}"' for code, name in CODE_LISTS[column].items())
+            ctl.ColumnCount = 2
+            ctl.ColumnWidths = f"0;{width}"
+            ctl.BoundColumn = 1
             ctl.LimitToList = True
         if with_label and form.DefaultView != VIEW_DATASHEET:
             lbl = self.app.CreateControl(form.Name, AC_LABEL, section, "", "", left - 1700, top, 1600, height)
@@ -128,7 +140,7 @@ def build(app):
     rows = [("EventID", "活動編號", 1200), ("EventTitle", "活動名稱", 7200), ("EventCategory_FK", "類別", 2400),
             ("EventVenue_FK", "場館", 5000), ("EventStartDate", "開始日期", 1800), ("EventEndDate", "結束日期", 1800),
             ("EventOriginalPrice", "全票價格", 1800), ("EventURL", "官方網址", 7200),
-            ("EventDataSource", "資料來源", 4000), ("EventOrganizer_FK", "上架商家", 3000), ("EventStatus_FK", "審核狀態", 1800),
+            ("EventDataSource", "資料來源", 4000), ("EventOrganizer_FK", "上架商家", 3000), ("EventStatus", "審核狀態", 1800),
             ("EventSaleStartDate", "開賣時間", 2400), ("EventRejectReason", "退回理由", 7200)]
     for col, label, width in rows:
         ctl = b.field(form, col, label, left, top, width)
@@ -284,7 +296,7 @@ Option Explicit
 ' askFirst = True 時先顯示會下架幾場並請使用者確認；回傳下架的筆數。
 Public Function DeactivateEnded(ByVal askFirst As Boolean) As Long
     Dim n As Long
-    n = DCount("*", "EventTable", "EventEndDate < Date() AND EventStatus_FK = 2")
+    n = DCount("*", "EventTable", "EventEndDate < Date() AND EventStatus = 2")
     If n = 0 Then
         If askFirst Then MsgBox "目前沒有需要下架的活動。", vbInformation, "一鍵下架"
         Exit Function

@@ -140,7 +140,7 @@ def load(db, ids, admin_id):
                 "EventOriginalPrice": parse_int(r["EventOriginalPrice"]),
                 "EventURL": (r.get("EventURL") or "").strip() or None,
                 "EventDataSource": r["EventDataSource"].strip(),
-                "EventOrganizer_FK": admin_id, "EventStatus_FK": ids["status"]["上架中"],
+                "EventOrganizer_FK": admin_id, "EventStatus": ids["status"]["上架中"],
                 "EventDescription": description or None,
                 "EventSaleStartDate": parse_date(r.get("EventSaleStartDate")),
                 "EventImageURL": (r.get("EventImageURL") or "").strip() or None,
@@ -222,7 +222,8 @@ QUERY_NAMES = {
     "stats_events_by_category": "統計_各類別活動數", "popular_saves": "統計_熱門收藏排行",
     "early_bird_ending_soon": "提醒_早鳥即將截止", "save_reminders": "提醒_收藏優惠即將截止",
     "sale_starting_soon": "提醒_即將開賣", "save_sale_reminders": "提醒_收藏活動即將開賣",
-    "notifications": "通知_我的通知", "insert_notification_read": "通知_標為已讀",
+    "notifications": "通知_我的通知", "mark_notification_read": "通知_標為已讀",
+    "mark_all_notifications_read": "通知_全部標為已讀",
     "insert_user": "新增_使用者", "update_user_name": "修改_使用者名稱", "update_user_password": "修改_使用者密碼", "insert_save": "新增_收藏", "delete_save": "刪除_收藏",
     "insert_venue": "新增_場館", "insert_discount": "新增_優惠",
     "merchant/list_my_events": "商家_我的活動", "merchant/insert_event": "商家_上架活動",
@@ -245,7 +246,6 @@ PARAM_PROMPTS = {
     "end_date": "結束日期", "price": "價格", "url": "網址", "data_source": "資料來源", "description": "說明",
     "venue_id": "場館編號", "city_id": "縣市編號", "address": "地址", "discount_type_id": "優惠類型編號",
     "discount_id": "優惠編號", "organizer_id": "上架商家編號", "status": "審核狀態代碼（1 待審核、2 上架中、3 已退回、4 已下架）",
-    "notify_type": "通知類型代碼（1 即將開賣、2 即將開始、3 即將結束）",
     "show_times": "場次時間（開始|結束;開始|結束）", "reason": "退回理由（不是退回請留空）", "sale_start": "開賣時間（yyyy/mm/dd hh:nn，沒有請留空）",
 }
 

@@ -10,7 +10,7 @@ SQL與資料庫設計 115-1 第二組期末專題 · 2026-10-17
 
 - **網頁**（`web/`）：瀏覽器打開 http://127.0.0.1:8000 操作。
 - **後端**（`api/`）：Python FastAPI 程式，負責網頁和資料庫之間的資料傳遞，並檢查角色權限。
-- **資料庫**（`db/events.accdb`）：Microsoft Access，共 12 張資料表；資料來自文化部開放資料與人工建檔，由程式自動建立。
+- **資料庫**（`db/events.accdb`）：Microsoft Access，共 8 張資料表；資料來自文化部開放資料與人工建檔，由程式自動建立。
 
 執行前請確認電腦符合下表：
 
@@ -110,10 +110,10 @@ python -m venv .venv
 
 | 想看的內容 | 在 Access 裡怎麼找 |
 | --- | --- |
-| 12 張資料表與資料 | 左側「資料表」：`CategoryTable`、`CityTable`、`VenueTable`、`EventTable`、`DiscountTypeTable`、`DiscountTable`、`UserTable`、`SaveTable`，代碼表 `EventStatusTable`、`UserRoleTable`、`NotifyTypeTable`，以及 `NotificationReadTable` |
+| 8 張資料表與資料 | 左側「資料表」：`CategoryTable`、`CityTable`、`VenueTable`、`EventTable`、`DiscountTypeTable`、`DiscountTable`、`UserTable`、`SaveTable` |
 | 欄位型態、驗證規則、查閱欄位 | 在資料表上按右鍵 →「設計檢視」 |
 | 資料表關聯（ER） | 「資料庫工具」→「資料庫關聯圖」（第一次打開可按「所有關聯」顯示全部） |
-| 系統用到的 SQL（共 48 個） | 左側「查詢」：`查_`（使用者）、`商家_`、`管理_`、`統計_`、`提醒_`、`通知_` 開頭。雙擊即可執行，有參數的會跳出「請輸入 …」的輸入框 |
+| 系統用到的 SQL（共 49 個） | 左側「查詢」：`查_`（使用者）、`商家_`、`管理_`、`統計_`、`提醒_`、`通知_` 開頭。雙擊即可執行，有參數的會跳出「請輸入 …」的輸入框 |
 
 例如雙擊 `統計_熱門收藏排行` 會執行 JOIN＋GROUP BY＋TOP 10；右鍵 →「SQL 檢視」可以看到 SQL 本身。同樣的 SQL 也放在專題資料夾的 `sql\` 裡，一個查詢一個檔案。
 
@@ -181,7 +181,7 @@ python -m venv .venv
 | 資料夾或檔案 | 內容 |
 | --- | --- |
 | `README.md` | 專題說明、API 一覽（和本手冊的安裝步驟相同） |
-| `docs\schema.md` | 12 張資料表的設計說明、審核流程、驗證規則 |
+| `docs\schema.md` | 8 張資料表的設計說明、審核流程、驗證規則 |
 | `db\schema.py` | 建表程式：欄位型態、驗證規則、查閱欄位、關聯 |
 | `db\build_db.py` | 從 CSV 產生 `events.accdb`，並建立測試帳號 |
 | `sql\` | 系統用到的所有 SQL，一個查詢一個檔案；`merchant\` 商家、`admin\` 管理員 |

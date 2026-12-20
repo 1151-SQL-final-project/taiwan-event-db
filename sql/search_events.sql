@@ -5,7 +5,7 @@
 -- 「目前有效的優惠」：開始日期空值或已開始，且截止日期空值（沒有截止日）或還沒過。
 --   截止時間只有日期（00:00）時當天都有效；有寫時間（例如 12:00）時，過了那個時間就失效。
 -- BestDiscountPrice：所有目前有效優惠（學生、早鳥、敬老、團體）中的最低價，卡片上大字標「NT$… 起」。
--- 審核狀態代碼（EventStatusTable）：2 = 上架中
+-- 審核狀態代碼：2 = 上架中
 SELECT e.EventID, e.EventTitle, c.CategoryName, c.CategoryGroup,
        e.EventStartDate, e.EventEndDate, e.EventOriginalPrice,
        e.EventSaleStartDate, e.EventImageURL, e.EventURL, v.VenueName, ci.CityName, ci.CityRegion,
@@ -18,4 +18,4 @@ FROM ((EventTable AS e
 INNER JOIN CategoryTable AS c ON e.EventCategory_FK = c.CategoryID)
 INNER JOIN VenueTable AS v ON e.EventVenue_FK = v.VenueID)
 INNER JOIN CityTable AS ci ON v.VenueCity_FK = ci.CityID
-WHERE e.EventStatus_FK = 2 AND e.EventEndDate >= Date()
+WHERE e.EventStatus = 2 AND e.EventEndDate >= Date()

@@ -3,7 +3,7 @@
 -- EarlyBirdEnd：還沒截止的早鳥優惠中最早的截止日（沒有就是空值），清單上標「早鳥 11/7 截止」
 -- 優惠類型代碼（DiscountTypeTable）：2 = 早鳥優惠
 SELECT e.EventID, e.EventTitle, c.CategoryName, e.EventStartDate, e.EventEndDate, e.EventOriginalPrice,
-       e.EventStatus_FK, e.EventRejectReason, e.EventSaleStartDate, e.EventImageURL, e.EventURL, v.VenueName, ci.CityName,
+       e.EventStatus, e.EventRejectReason, e.EventSaleStartDate, e.EventImageURL, e.EventURL, v.VenueName, ci.CityName,
        (SELECT MIN(d.DiscountPrice)
           FROM DiscountTable AS d
          WHERE d.DiscountEvent_FK = e.EventID

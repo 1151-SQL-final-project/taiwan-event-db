@@ -116,7 +116,7 @@ def optional_user(authorization: str | None = Header(default=None)) -> dict | No
 def require_role(*roles: int):
     """限定角色的 API：例如 Depends(require_role(MERCHANT))，角色是代碼（api/codes.py）。"""
     def checker(user: dict = Depends(current_user)) -> dict:
-        if user["UserRole_FK"] not in roles:
+        if user["UserRole"] not in roles:
             raise HTTPException(403, f"這個功能只開放給{'、'.join(ROLE_NAMES[r] for r in roles)}")
         return user
     return checker

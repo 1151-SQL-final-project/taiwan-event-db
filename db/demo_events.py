@@ -98,7 +98,7 @@ def seed(db, ids, user_ids):
         {
             "EventTitle": title, "EventCategory_FK": ids["category"][cat], "EventVenue_FK": venues[venue],
             "EventStartDate": at(start), "EventEndDate": at(end), "EventOriginalPrice": price,
-            "EventDataSource": "商家上架" if organizer == MERCHANT else "人工建檔", "EventOrganizer_FK": user_ids[organizer], "EventStatus_FK": ids["status"][status],
+            "EventDataSource": "商家上架" if organizer == MERCHANT else "人工建檔", "EventOrganizer_FK": user_ids[organizer], "EventStatus": ids["status"][status],
             "EventDescription": desc, "EventSaleStartDate": sale.get(title), "EventRejectReason": REJECT_REASONS.get(title),
         }
         for title, cat, venue, start, end, price, organizer, status, desc in EVENTS

@@ -98,7 +98,7 @@ def exercise(backend: pathlib.Path, frontend: pathlib.Path):
                 td.Connect = f";DATABASE={backend}"
                 td.RefreshLink()
                 linked += 1
-        check("前端有 12 張連結資料表，已改指向測試複本", linked == 12, f"{linked} 張")
+        check("前端有 8 張連結資料表，已改指向測試複本", linked == 8, f"{linked} 張")
         time.sleep(2)
         forms = [app.CurrentProject.AllForms(i).Name for i in range(app.CurrentProject.AllForms.Count)]
         check("6 個表單都在", set(forms) >= {"主選單", "活動管理", "優惠_子表單", "場館管理", "類別管理", "優惠類型管理"},
@@ -112,7 +112,7 @@ def exercise(backend: pathlib.Path, frontend: pathlib.Path):
         db = app.CurrentDb()
         rs = db.OpenRecordset(
             "SELECT TOP 1 e.EventID, e.EventTitle FROM EventTable AS e "
-            "WHERE e.EventStatus_FK = 2 AND e.EventEndDate >= Date() "
+            "WHERE e.EventStatus = 2 AND e.EventEndDate >= Date() "
             "AND (SELECT COUNT(*) FROM DiscountTable AS d WHERE d.DiscountEvent_FK = e.EventID) > 1")
         event_id, title = rs.Fields("EventID").Value, rs.Fields("EventTitle").Value
         rs.Close()
@@ -156,19 +156,19 @@ def exercise(backend: pathlib.Path, frontend: pathlib.Path):
         app.DoCmd.Close(2, "活動管理", 2)  # acSaveNo
 
         # 一鍵下架
-        ended_listed = "EventEndDate < Date() AND EventStatus_FK = 2"  # 2 = 上架中
+        ended_listed = "EventEndDate < Date() AND EventStatus = 2"  # 2 = 上架中
         before = app.DCount("*", "EventTable", ended_listed)
         # 造兩場「已結束但還在上架」的活動。開始日也要往前移，否則違反「結束日不能早於開始日」；
         # dbFailOnError（128）讓錯誤一定會丟出來，不會被默默略過
         db.Execute("UPDATE EventTable SET EventStartDate = DateAdd('d', -10, Date()), "
-                   "EventEndDate = DateAdd('d', -3, Date()), EventStatus_FK = 2 "
+                   "EventEndDate = DateAdd('d', -3, Date()), EventStatus = 2 "
                    "WHERE EventID IN (SELECT TOP 2 EventID FROM EventTable "
-                   f"WHERE EventStatus_FK = 2 AND EventID <> {event_id} ORDER BY EventID)", 128)
+                   f"WHERE EventStatus = 2 AND EventID <> {event_id} ORDER BY EventID)", 128)
         pending = app.DCount("*", "EventTable", ended_listed)
         # 呼叫 modAdmin 模組的 DeactivateEnded(False)：和按鈕用同一段程式，只是不跳確認視窗
         done = app.Eval("DeactivateEnded(False)")
         after = app.DCount("*", "EventTable", ended_listed)
-        offline = app.DCount("*", "EventTable", "EventEndDate < Date() AND EventStatus_FK = 4")  # 4 = 已下架
+        offline = app.DCount("*", "EventTable", "EventEndDate < Date() AND EventStatus = 4")  # 4 = 已下架
         check("一鍵下架（改成「已下架」）", pending >= 2 and done == pending and after == 0 and offline >= done,
               f"原有 {before}＋測試 2 → 下架 {done} 場，剩 {after} 場")
 

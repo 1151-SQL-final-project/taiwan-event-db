@@ -31,7 +31,7 @@ def main():
             FROM ((EventTable AS e INNER JOIN CategoryTable AS c ON e.EventCategory_FK = c.CategoryID)
             INNER JOIN VenueTable AS v ON e.EventVenue_FK = v.VenueID)
             INNER JOIN CityTable AS ci ON v.VenueCity_FK = ci.CityID
-            WHERE e.EventStatus_FK = 2 AND e.EventEndDate >= Date()
+            WHERE e.EventStatus = 2 AND e.EventEndDate >= Date()
             ORDER BY e.EventStartDate, e.EventID""")
         discounts = db.query(conn, """
             SELECT d.DiscountEvent_FK, t.DiscountTypeName, d.DiscountPrice

@@ -15,14 +15,14 @@ const NOTIFY_VIEW = {
   [NOTIFY.END]: { icon: "clock", verb: "結束", label: "即將結束" },
 };
 
-const canNotify = () => me?.UserRole_FK === ROLE.USER;
+const canNotify = () => me?.UserRole === ROLE.USER;
 
 // 「明天開始」「明天 11:00 開賣」「今天結束」；前一天沒上網、之後才看到的寫「12/10（四）已開始」
 function notifyWhen(n) {
-  const v = NOTIFY_VIEW[n.NotifyType_FK];
+  const v = NOTIFY_VIEW[n.NotifyType];
   const at = toDate(n.NotifyAt);
   const days = Math.round((new Date(at.toDateString()) - new Date(new Date().toDateString())) / 864e5);
-  const time = n.NotifyType_FK === NOTIFY.SALE ? ` ${fmtTime(n.NotifyAt).split(" ").pop()} ` : "";
+  const time = n.NotifyType === NOTIFY.SALE ? ` ${fmtTime(n.NotifyAt).split(" ").pop()} ` : "";
   if (days >= 1) return `明天${time}${v.verb}`;
   if (days === 0) return `今天${time}${v.verb}`;
   return `${fmtDay(n.NotifyAt)}${time}已${v.verb}`;
@@ -50,9 +50,9 @@ function renderNotifications() {
     <div class="notif-head"><b>通知</b>
       ${unread ? '<button type="button" class="btn-text small" id="notif-read-all">全部標為已讀</button>' : ""}</div>
     ${notif.items.length ? notif.items.map((n) => {
-      const v = NOTIFY_VIEW[n.NotifyType_FK];
-      return `<button type="button" class="notif-item ${n.IsRead ? "" : "is-unread"} ${n.NotifyType_FK === NOTIFY.END ? "is-end" : ""}"
-        data-event="${n.EventID}" data-type="${n.NotifyType_FK}">
+      const v = NOTIFY_VIEW[n.NotifyType];
+      return `<button type="button" class="notif-item ${n.IsRead ? "" : "is-unread"} ${n.NotifyType === NOTIFY.END ? "is-end" : ""}"
+        data-event="${n.EventID}" data-type="${n.NotifyType}">
         ${icon(v.icon)}<span class="notif-text"><span class="notif-what">${esc(notifyWhen(n))}</span>
           <span class="notif-title">${esc(n.EventTitle)}</span>
           <span class="muted small">${esc(v.label)}</span></span></button>`;
@@ -65,11 +65,12 @@ function renderNotifications() {
     refreshNotifications();
   });
   notifPanel.querySelectorAll("[data-event]").forEach((b) => b.addEventListener("click", async () => {
-    const n = notif.items.find((x) => x.EventID === Number(b.dataset.event) && x.NotifyType_FK === Number(b.dataset.type));
+    const n = notif.items.find((x) => x.EventID === Number(b.dataset.event) && x.NotifyType === Number(b.dataset.type));
     setNotifyPanel(false);
     if (n && !n.IsRead) {
-      n.IsRead = true; // 先在畫面上標成已讀，不用等後端
-      api("/api/notifications/read", { method: "POST", body: JSON.stringify({ event_id: n.EventID, notify_type: n.NotifyType_FK }) })
+      // 先在畫面上標成已讀，不用等後端（後端記在這筆收藏的通知已讀時間，同一場活動的通知一起變已讀）
+      notif.items.filter((x) => x.EventID === n.EventID).forEach((x) => { x.IsRead = true; });
+      api("/api/notifications/read", { method: "POST", body: JSON.stringify({ event_id: n.EventID }) })
         .catch(() => {}).finally(refreshNotifications);
     }
     location.hash = `#/event/${b.dataset.event}`;

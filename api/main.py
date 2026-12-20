@@ -4,7 +4,7 @@
     .venv\\Scripts\\python -m uvicorn main:app --app-dir api --reload
 然後用瀏覽器打開 http://127.0.0.1:8000 （網頁）或 http://127.0.0.1:8000/docs （API 測試頁）
 
-三種角色（UserTable.UserRole_FK，代碼見 api/codes.py）：
+三種角色（UserTable.UserRole，代碼見 api/codes.py）：
 - 使用者：查詢、收藏
 - 商家：上架、修改自己的活動與優惠，新增場館；新增或修改後一律變成「待審核」
 - 管理員：審核（通過／退回）、違規下架、重新上架、統計。管理員帳號不開放註冊

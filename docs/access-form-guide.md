@@ -23,7 +23,7 @@
 
 | 檔案 | 放什麼 | 誰改 |
 |---|---|---|
-| `db/events.accdb`（後端） | 12 張資料表、48 個已存好的查詢 | 由程式產生；正式版由晏均維護 |
+| `db/events.accdb`（後端） | 8 張資料表、49 個已存好的查詢 | 由程式產生；正式版由晏均維護 |
 | `db/後台.accdb`（前端） | 表單、按鈕、VBA；資料表用「連結」的 | 昱妏 |
 
 網頁後端（Python）和 Access 表單連的是同一個 `events.accdb`，所以在表單裡新增、修改的活動，網頁重新整理就看得到。
@@ -35,7 +35,7 @@
 1. Access →「空白資料庫」→ 檔名 `後台.accdb`，存在 `db/` 資料夾。
 2. 「外部資料」→「新增資料來源」→「從資料庫」→「Access」。
 3. 檔案選 `events.accdb`，選「**以建立連結資料表的方式連結至資料來源**」→ 確定。
-4. 全選 12 張資料表 → 確定。左側會出現 12 張前面有箭頭圖示的資料表（＝連結）。
+4. 全選 8 張資料表 → 確定。左側會出現 8 張前面有箭頭圖示的資料表（＝連結）。
 5. 再做一次步驟 2，這次選「**匯入**」，切到「查詢」頁籤，選所有 `統計_`、`管理_`、`提醒_` 開頭的查詢 → 確定。
 
 > 如果 `events.accdb` 搬了位置：「外部資料」→「連結資料表管理員」→ 全選 → 勾「永遠提示新位置」→ 重新指定檔案。
@@ -55,8 +55,8 @@
 
 **美化建議**（「設計檢視」裡調整）：
 - `EventDescription` 文字方塊拉高，屬性「捲軸」設為「垂直」。
-- `EventStatus_FK`（審核狀態代碼）改成下拉選單：在文字方塊上按右鍵 →「變更為」→「下拉式方塊」，「資料列來源」填 `SELECT EventStatusID, EventStatusName FROM EventStatusTable ORDER BY EventStatusID`，「欄數」2、「欄寬」`0;2cm`（存代碼、顯示名稱）。
-- `EventOrganizer_FK`（上架商家）的下拉選單，「資料列來源」可改成只列商家和管理員：`SELECT UserID, UserName FROM UserTable WHERE UserRole_FK IN (2, 3)`（2 = 商家、3 = 管理員）。
+- `EventStatus`（審核狀態代碼）改成下拉選單：在文字方塊上按右鍵 →「變更為」→「下拉式方塊」，「資料列來源類型」選「值清單」，「資料列來源」填 `1;"待審核";2;"上架中";3;"已退回";4;"已下架"`，「欄數」2、「欄寬」`0;2cm`（存代碼、顯示名稱）。
+- `EventOrganizer_FK`（上架商家）的下拉選單，「資料列來源」可改成只列商家和管理員：`SELECT UserID, UserName FROM UserTable WHERE UserRole IN (2, 3)`（2 = 商家、3 = 管理員）。
 - 表單頁首加一個「搜尋活動名稱」：在屬性表的「資料」→「篩選」用 `[EventTitle] Like "*" & [Forms]![活動管理]![txt搜尋] & "*"`，或直接用 Access 內建的「尋找」（Ctrl＋F）就夠了。
 
 ## 3. 場館管理、優惠類型管理表單
@@ -83,7 +83,7 @@
 ```vba
 Private Sub btn下架_Click()
     Dim n As Long
-    n = DCount("*", "EventTable", "EventEndDate < Date() AND EventStatus_FK = 2")
+    n = DCount("*", "EventTable", "EventEndDate < Date() AND EventStatus = 2")
     If n = 0 Then
         MsgBox "目前沒有需要下架的活動。", vbInformation
         Exit Sub

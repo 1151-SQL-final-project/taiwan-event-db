@@ -22,9 +22,9 @@
 ## 後端目前用到的查詢
 
 改這些檔案時，**欄位名稱（SELECT 出來的欄位）和參數名稱不要變**，網頁靠這些名稱顯示資料。
-「上架中而且還沒結束」（`EventStatus_FK = 2 AND EventEndDate >= Date()`）是「公開活動」的條件，查詢、統計都用它。
+「上架中而且還沒結束」（`EventStatus = 2 AND EventEndDate >= Date()`）是「公開活動」的條件，查詢、統計都用它。
 
-**審核狀態、角色、通知類型一律比對代碼，不比對中文名稱**（代碼表見 `docs/schema.md`）：
+**審核狀態、角色、通知類型一律比對代碼，不比對中文名稱**（代碼說明見 `docs/schema.md`；代碼直接存在欄位裡，沒有另外建對照表）：
 審核狀態 1 待審核、2 上架中、3 已退回、4 已下架；角色 1 使用者、2 商家、3 管理員；通知類型 1 即將開賣、2 即將開始、3 即將結束；
 優惠類型 2 = 早鳥優惠。用到代碼的檔案開頭有一行註解寫出代碼的意思（Access SQL 不能在行尾寫註解）。
 
@@ -54,8 +54,9 @@
 | `save_reminders.sql` | 我收藏的活動中，N 天內截止的優惠 | `user_id`, `days` |
 | `sale_starting_soon.sql` | N 天內開賣的活動（比較 `Now()`，精確到時、分） | `days` |
 | `save_sale_reminders.sql` | 我收藏的活動中，N 天內開賣的 | `user_id`, `days` |
-| `notifications.sql` | 我的通知：收藏的活動即將開賣／開始／結束（前一天通知；三段 SELECT 用 UNION ALL 合併，附是否已讀） | `user_id` |
-| `insert_notification_read.sql` | 通知標為已讀（INSERT；複合唯一索引擋下重複） | `user_id`, `event_id`, `notify_type` |
+| `notifications.sql` | 我的通知：收藏的活動即將開賣／開始／結束（前一天通知；三段 SELECT 用 UNION ALL 合併，依收藏的通知已讀時間判斷是否已讀） | `user_id` |
+| `mark_notification_read.sql` | 通知標為已讀（UPDATE 這筆收藏的 `SaveNotifyReadDate`） | `user_id`, `event_id` |
+| `mark_all_notifications_read.sql` | 通知全部標為已讀（UPDATE 這個使用者所有收藏的 `SaveNotifyReadDate`） | `user_id` |
 
 ### 商家後台（`merchant/`）與共用
 

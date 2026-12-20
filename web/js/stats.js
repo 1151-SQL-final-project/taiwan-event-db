@@ -19,7 +19,7 @@ function barChart(rows, label, value, unit, titleId) {
 
 async function viewStats() {
   app.innerHTML = '<div class="skeleton" style="min-height: 320px"></div>';
-  const [s, adminStats] = await Promise.all([api("/api/stats"), me?.UserRole_FK === ROLE.ADMIN ? api("/api/admin/stats") : null]);
+  const [s, adminStats] = await Promise.all([api("/api/stats"), me?.UserRole === ROLE.ADMIN ? api("/api/admin/stats") : null]);
   if (routeNow() !== "#/stats") return;
   const total = s.categories.reduce((sum, c) => sum + c.EventCount, 0);
   const groups = [...new Set(s.categories.map((c) => c.CategoryGroup))];

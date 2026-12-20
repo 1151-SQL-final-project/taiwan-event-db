@@ -13,9 +13,9 @@ SQL與資料庫設計 115-1 期末專題：**探點**（臺灣活動資訊管理
 Access 表單管理後台 (db/後台.accdb，見 docs/access-form-guide.md)  ⇄  db/events.accdb
 ```
 
-資料庫共 **12 張資料表**（設計說明見 [docs/schema.md](docs/schema.md)）：
-活動類型、縣市、場館、活動、優惠類型、活動優惠、使用者、收藏紀錄，
-審核狀態、使用者角色、通知類型三張代碼表（狀態和角色存代碼，SQL 比對代碼不比對文字），以及通知已讀紀錄。
+資料庫共 **8 張資料表**（設計說明見 [docs/schema.md](docs/schema.md)）：
+活動類型、縣市、場館、活動、優惠類型、活動優惠、使用者、收藏紀錄。
+審核狀態、使用者角色存數字代碼（驗證規則限制能填的代碼，SQL 比對代碼不比對文字）。
 
 目前資料量：活動 1,100 筆、場館 376 個（文化部開放資料 2026/12/07 下載，加上示範商家上架的活動；同一場活動在多個場館舉辦時，每個場館各一筆）。
 其中 627 筆在 OPENTIX 售票，票價與優惠（學生、早鳥、敬老、團體）改用 OPENTIX 活動頁上的結構化資料：
@@ -57,7 +57,7 @@ Access 表單管理後台 (db/後台.accdb，見 docs/access-form-guide.md)  ⇄
 | `data/manual/` | 人工建檔的 CSV，格式見 [data/templates/README.md](data/templates/README.md) | 揚健、俊緯 |
 | `data/review/` | 清理報告 `etl_report.md`、被捨棄的資料、待人工確認的優惠、匯入錯誤 | 俊緯、揚健 |
 | `data/sheets/` | Google Sheet Query 用的攤平資料 | |
-| `docs/` | [系統建置與操作手冊](docs/setup-guide.md)、[資料表設計（12 張表）](docs/schema.md)、[Access 表單製作步驟](docs/access-form-guide.md)、[Google Sheet Query](docs/google-sheet-query.md) | 全組 |
+| `docs/` | [系統建置與操作手冊](docs/setup-guide.md)、[資料表設計（8 張表）](docs/schema.md)、[Access 表單製作步驟](docs/access-form-guide.md)、[Google Sheet Query](docs/google-sheet-query.md) | 全組 |
 | `tests/` | 自動測試：API 角色權限、網頁端對端、Access 後台 | |
 
 ## 第一次在自己電腦上執行

@@ -82,7 +82,7 @@ def login(body: LoginBody, request: Request):
         raise HTTPException(401, "信箱或密碼錯誤")
     _failures.pop(key, None)
     user = rows[0]
-    return {"token": security.make_token(user["UserID"]), "user_id": user["UserID"], "role": user["UserRole_FK"]}
+    return {"token": security.make_token(user["UserID"]), "user_id": user["UserID"], "role": user["UserRole"]}
 
 
 @router.get("/api/me")

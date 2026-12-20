@@ -29,7 +29,7 @@ def options():
         return {
             "regions": REGIONS,
             "category_groups": CATEGORY_GROUPS,
-            "statuses": [{"EventStatusID": k, "EventStatusName": v} for k, v in STATUS_NAMES.items()],
+            "statuses": [{"EventStatus": k, "EventStatusName": v} for k, v in STATUS_NAMES.items()],
             "reject_reasons": REJECT_REASONS,
             "takedown_reasons": TAKEDOWN_REASONS,
             "cities": db.run(conn, "list_cities"),
@@ -141,8 +141,8 @@ def event_detail(event_id: int = Path(ge=1, le=MAX_ID), user: dict | None = Depe
     """一般人只看得到上架中的活動；上架的商家和管理員可以看任何狀態（審核前預覽）。"""
     with db.connect() as conn:
         event = load_event(conn, event_id)
-    can_preview = user and (user["UserRole_FK"] == ADMIN or user["UserID"] == event["EventOrganizer_FK"])
-    if event["EventStatus_FK"] != LISTED and not can_preview:
+    can_preview = user and (user["UserRole"] == ADMIN or user["UserID"] == event["EventOrganizer_FK"])
+    if event["EventStatus"] != LISTED and not can_preview:
         raise HTTPException(404, "找不到這個活動，或活動已經下架")
     return event
 

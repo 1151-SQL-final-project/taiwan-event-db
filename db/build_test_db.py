@@ -105,7 +105,7 @@ def add_users(db, ids, users=USERS):
     """建立帳號（密碼都是 test1234），回傳 {信箱: 使用者編號}。"""
     password_hash = hash_password("test1234")
     return insert_rows(db, "UserTable", [
-        {"UserEmail": email, "UserName": name, "UserPasswordHash": password_hash, "UserRole_FK": ids["role"][role]}
+        {"UserEmail": email, "UserName": name, "UserPasswordHash": password_hash, "UserRole": ids["role"][role]}
         for name, email, role in users
     ])
 
@@ -126,7 +126,7 @@ def seed(db, ids, user_ids=None):
             "EventTitle": title, "EventCategory_FK": cat_ids[cat], "EventVenue_FK": venue_ids[venue],
             "EventStartDate": at(start), "EventEndDate": at(end), "EventOriginalPrice": price,
             "EventURL": "https://example.com/events", "EventDataSource": "測試資料",
-            "EventOrganizer_FK": user_ids[organizer], "EventStatus_FK": ids["status"][status], "EventDescription": desc,
+            "EventOrganizer_FK": user_ids[organizer], "EventStatus": ids["status"][status], "EventDescription": desc,
             "EventSaleStartDate": sale.get(title), "EventRejectReason": REJECT_REASONS.get(title),
         }
         for title, cat, venue, start, end, price, organizer, status, desc in EVENTS

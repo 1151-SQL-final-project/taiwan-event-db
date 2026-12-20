@@ -8,6 +8,7 @@
 - 截圖存在 tests/screenshots/（不上傳 git）。
 - 全部通過時最後印出「全部通過」，任何一步失敗會印出原因並以錯誤碼結束。
 """
+import json
 import os
 import pathlib
 import re
@@ -473,7 +474,10 @@ def run(p):
     check("按「清除全部」表單回到空白", page.locator("#event-form [name=title]").input_value() == ""
           and page.locator("#event-form [name=venue_id]").input_value() == "" and page.locator("[data-discount]").count() == 0
           and copy_from.input_value() == "")
-    page.goto(BASE + "/#/merchant/edit/1")
+    # 別人（開放資料、管理員上架）還沒結束的活動；不寫死編號，資料日期過了也能測
+    others = json.loads(urllib.request.urlopen(BASE + "/api/events?page_size=50", timeout=30).read())["items"]
+    other_id = next(e["EventID"] for e in others if not e["EventTitle"].startswith("（測試）"))
+    page.goto(BASE + f"/#/merchant/edit/{other_id}")
     check("不能打開別人的修改表單", waited(lambda: expect(page.locator("#app")).to_contain_text("這場活動不能修改", timeout=10000)))
     page.goto(BASE + "/#/merchant/nope")
     check("打錯網址顯示找不到頁面", waited(lambda: expect(page.locator("#app")).to_contain_text("找不到頁面", timeout=10000))

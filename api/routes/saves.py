@@ -32,7 +32,7 @@ def save_sale_reminders(days: int = Query(default=14, ge=1, le=90), user: dict =
 def add_save(event_id: int = Path(ge=1, le=MAX_ID), user: dict = Depends(require_role(USER))):
     with db.connect() as conn:
         event = db.run(conn, "event_detail", event_id=event_id)
-        if not event or event[0]["EventStatus_FK"] != LISTED:
+        if not event or event[0]["EventStatus"] != LISTED:
             raise HTTPException(404, "找不到這個活動，或活動已經下架")
         try:
             db.execute(conn, "insert_save", user_id=user["UserID"], event_id=event_id)
