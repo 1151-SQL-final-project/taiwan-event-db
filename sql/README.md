@@ -46,7 +46,7 @@
 | `list_saves.sql` | 我的收藏 | `user_id` |
 | `insert_save.sql` | 收藏 | `user_id`, `event_id` |
 | `delete_save.sql` | 取消收藏 | `user_id`, `event_id` |
-| `stats_events_by_region.sql` | 各地區活動數（活動 → 場館 → 縣市 JOIN＋GROUP BY） | |
+| `stats_events_by_region.sql` | 各地區活動數（活動 → 場館 → 縣市 JOIN＋GROUP BY）；後端沒用到，給 Access（`統計_各地區活動數`）和 Google 試算表對照用 | |
 | `stats_events_by_city.sql` | 各縣市活動數 | |
 | `stats_events_by_category.sql` | 各類別活動數、平均原價、免費活動數 | |
 | `popular_saves.sql` | 熱門收藏排行前 10 名（JOIN＋GROUP BY＋TOP） | |
@@ -92,6 +92,6 @@
 | `insert_event.sql` | 管理員手動新增活動（INSERT，直接上架） |
 | `update_event_price.sql`、`update_discount.sql` | 修改票價、優惠（UPDATE） |
 | `delete_expired_discounts.sql` | 刪除已過期優惠（DELETE；沒有截止日的不刪） |
-| `delete_event.sql` | 刪除活動（DELETE；優惠、收藏會串聯刪除） |
+| `delete_event.sql` | 刪除活動（DELETE；優惠、收藏會串聯刪除）。網頁的商家撤回待審核、撤掉沒人收藏的已退回活動時也用它 |
 
-表中從 `count_ended_active` 開始的查詢網頁不會用到，給 Access 表單的按鈕與期末報告示範 INSERT／UPDATE／DELETE。用法見 `docs/access-form-guide.md`。
+表中從 `count_ended_active` 開始的查詢，除了 `delete_event.sql` 之外網頁都不會用到，給 Access 表單的按鈕與期末報告示範 INSERT／UPDATE／DELETE。用法見 `docs/access-form-guide.md`。

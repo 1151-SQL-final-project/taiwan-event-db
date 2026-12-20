@@ -2,8 +2,9 @@
 #
 # 會做的事：
 #   1. 停止還在執行的探點網站（專題資料夾裡的 Python）
-#   2. 刪除一鍵環境建置與啟動時產生的檔案：.python（Python 與套件）、.venv、.setup（下載的安裝檔與紀錄）、
-#      api\.secret_key（登入金鑰）、所有 __pycache__（程式快取）、web\uploads（網站上傳的圖片）、Access 的 .laccdb 鎖定檔
+#   2. 刪除一鍵環境建置與啟動時產生的檔案：.python（Python 與套件）、.venv（自己建的虛擬環境也會刪）、.setup（下載的安裝檔與紀錄）、
+#      api\.secret_key（登入金鑰）、所有 __pycache__（程式快取）、web\uploads（網站上傳的圖片）、Access 的 .laccdb 鎖定檔，
+#      以及另外產生的 Access 檔：db\後台.accdb（管理後台，只放表單）、db\test_events.accdb、db\_test_*（測試用）
 #   3. 資料庫保留不動（網站上新增的帳號、收藏、活動、審核結果都留著）；
 #      只刪除啟動時資料庫結構升級前留下的備份（db\events.before-upgrade-*.accdb，資料都已經在目前的資料庫裡）
 #   4. Access Database Engine 是一鍵環境建置裝的，就解除安裝（電腦原本就有的不會動）
@@ -63,10 +64,12 @@ Ok "資料庫保留不動（網站上的資料都還在）"
 
 # ---- 2. 建置與啟動時產生的檔案 ----
 Step "刪除建置與啟動時產生的檔案"
-foreach ($rel in ".python", ".venv", ".setup", "api\.secret_key", "web\uploads") {
+foreach ($rel in ".python", ".venv", ".setup", "api\.secret_key", "web\uploads", "db\後台.accdb", "db\test_events.accdb") {
     $path = Join-Path $Root $rel
     if (Test-Path $path) { Remove-Item $path -Recurse -Force -ErrorAction SilentlyContinue; Write-Host "  刪除 $rel" }
 }
+Get-ChildItem (Join-Path $Root "db") -Filter "_test_*" -ErrorAction SilentlyContinue |
+    ForEach-Object { Remove-Item $_.FullName -Force -ErrorAction SilentlyContinue; Write-Host "  刪除 db\$($_.Name)" }
 Get-ChildItem $Root -Directory -Recurse -Filter "__pycache__" -Force -ErrorAction SilentlyContinue |
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 

@@ -18,7 +18,7 @@ Access 表單管理後台 (db/後台.accdb，見 docs/access-form-guide.md)  ⇄
 審核狀態、使用者角色存數字代碼（驗證規則限制能填的代碼，SQL 比對代碼不比對文字）。
 
 目前資料量：活動 1,100 筆、場館 376 個（文化部開放資料 2026/12/07 下載，加上示範商家上架的活動；同一場活動在多個場館舉辦時，每個場館各一筆）。
-其中 627 筆在 OPENTIX 售票，票價與優惠（學生、早鳥、敬老、團體）改用 OPENTIX 活動頁上的結構化資料：
+其中 723 筆（627 場不同的活動，在多個場館舉辦的各算一筆）在 OPENTIX 售票，票價與優惠（學生、早鳥、敬老、團體）改用 OPENTIX 活動頁上的結構化資料：
 有票價的活動約 78%，優惠 947 筆（早鳥 101 筆）。其餘從開放資料文字擷取的優惠，核對結果見 `data/review/discount_verification.csv`。
 
 ## 三種角色
@@ -36,7 +36,7 @@ Access 表單管理後台 (db/後台.accdb，見 docs/access-form-guide.md)  ⇄
 - 開放資料、人工建檔的活動沒有商家，一律掛在管理員帳號下，`EventDataSource` 記錄出處。
 - 另有 20 個 `demoNN@example.com` 假帳號，用來產生收藏排行的資料。
 - **開賣時間**（`EventSaleStartDate`）：熱門演唱會常常一開賣就賣完，所以除了活動日期，也記錄售票平台開放購票的時間。
-  OPENTIX 的活動取自活動頁的結構化資料（約 760 筆），商家上架時可以自己填；找活動頁有「即將開賣」區塊，活動狀態可選「即將開始／開賣」，
+  OPENTIX 的活動取自活動頁的結構化資料（721 筆），商家上架時可以自己填；找活動頁有「即將開賣」區塊，活動狀態可選「即將開始／開賣」，
   收藏的活動快開賣時，「我的收藏」會提醒。
 - **退回理由**（`EventRejectReason`）：管理員退回時一定要勾選理由（可加補充說明），商家在後台看得到；商家修改送審後清空。違規下架也要選理由，商家看得到，並和「已結束」分開顯示。
 - **審核中不能修改**：待審核的活動不能改，要先「撤回修改」（內容會放回上架表單）再重新送出，管理員不會通過沒看過的內容。
@@ -109,7 +109,7 @@ python -m venv .venv
 .venv\Scripts\python etl\export_sheets.py # （選用）更新 Google 試算表用的資料
 ```
 
-`data/review/etl_report.md` 會列出每條清理規則處理了幾筆（例如「依行政區推定縣市 18 筆」「在多個場館舉辦，依場館拆成多筆 100 筆」），期末報告可直接引用。
+`data/review/etl_report.md` 會列出每條清理規則處理了幾筆（例如「依行政區推定縣市 25 筆」「在多個場館舉辦，依場館拆成多筆 51 筆」），期末報告可直接引用。
 
 ### 改接其他資料庫
 
@@ -173,7 +173,7 @@ $env:EVENT_DB_PATH = "C:\完整路徑\活動資料庫.accdb"
 | GET | `/api/merchant/events` | 我上架的所有活動（各種審核狀態） | 商家 |
 | POST | `/api/merchant/images` | 上傳活動圖片：請求內容直接是圖片檔（`Content-Type` 填 `image/jpeg`、`image/png`、`image/webp` 或 `image/gif`，5 MB 以內，會檢查檔案內容），存到 `web/uploads/`，回傳 `{url: "uploads/檔名"}` 放進 `image_url` | 商家 |
 | POST | `/api/merchant/events` | 上架活動 `{title, category_id, venue_id, start_date, end_date, price, url, description, sale_start, image_url, discounts: [{discount_type_id, price, description, start_date, end_date}]}` → 待審核 | 商家 |
-| PUT | `/api/merchant/events/{id}` | 修改自己的活動與優惠（同上格式）→ 回到待審核 | 商家 |
+| PUT | `/api/merchant/events/{id}` | 修改自己的活動與優惠（同上格式）→ 回到待審核。只能改上架中、已退回的；待審核的要先撤回，已下架的請複製成新活動 | 商家 |
 | DELETE | `/api/merchant/events/{id}?expect=狀態代碼` | 撤掉自己的活動：上架中 → 已下架；待審核、已退回沒人收藏就刪除，有人收藏改成已下架。`expect` 是畫面上看到的狀態，已經變了就不動作 | 商家 |
 | GET | `/api/merchant/summary` | 我的活動依審核狀態分組的場數與總收藏 | 商家 |
 | GET | `/api/merchant/venue-events?venue_id=&start_date=&end_date=&event_id=` | 同場館、日期重疊的已上架活動（上架表單避免撞期） | 商家 |
