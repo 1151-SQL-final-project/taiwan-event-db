@@ -1,0 +1,45 @@
+# 在 GitHub 的全新 Windows 上測一鍵環境建置與一鍵環境復原（課程要求 B.4 的補充測試）。
+# 模擬老師的電腦：把專題資料夾複製到 C:\test\SpotGo（不含 .git），再跑 tests\windows_setup_test.ps1。
+# 雲端 Windows 本身裝了 Python，但一鍵環境建置一律使用自己下載的免安裝版，不會用到它。
+name: Windows 一鍵環境建置／復原
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "tools/**"
+      - "*.bat"
+      - "requirements.txt"
+      - "db/**"
+      - "tests/windows_setup_test.ps1"
+      - ".github/workflows/windows-setup.yml"
+
+jobs:
+  clean-windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: 複製專題資料夾（模擬解壓縮）
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force C:\test | Out-Null
+          robocopy $env:GITHUB_WORKSPACE C:\test\SpotGo /E /XD .git .github /NFL /NDL /NJH /NJS
+          if ($LASTEXITCODE -ge 8) { exit 1 } else { exit 0 }
+      - name: 一鍵環境建置 → 使用網站 → 一鍵環境復原
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File C:\test\SpotGo\tests\windows_setup_test.ps1 -Target C:\test\SpotGo -Log C:\test\log
+      - name: 測試紀錄
+        if: always()
+        shell: pwsh
+        run: Get-Content C:\test\log\result.txt -Encoding utf8
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log-${{ matrix.os }}
+          path: C:\test\log
