@@ -2,7 +2,7 @@
 #   建置前的狀態 → 一鍵環境建置 → 使用網站（登入、看通知、註冊）→ 一鍵環境復原 → 檢查有沒有留下任何東西
 # 用法：powershell -ExecutionPolicy Bypass -File tests\windows_setup_test.ps1 -Target C:\test\SpotGo -Log C:\test\log
 #   Target：解壓縮後的專題資料夾（建議先複製一份，測完會被還原）；Log：結果放這裡（result.txt 最後一行是 PASS 或 FAIL）
-# GitHub Actions（.github/workflows/windows-setup.yml）和虛擬機測試都用這個腳本。
+# 雲端的全新 Windows 電腦（GitHub Actions）和虛擬機測試都用這個腳本。
 param([Parameter(Mandatory)][string]$Target, [Parameter(Mandatory)][string]$Log, [int]$Port = 8000)
 
 $ErrorActionPreference = "Continue"
