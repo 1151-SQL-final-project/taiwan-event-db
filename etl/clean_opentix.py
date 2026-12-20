@@ -13,6 +13,8 @@
 - 只收「一般人都能用」的優惠票種；名稱有 會員、卡、之友、代碼、信用、銀行 的（要先入會、持卡或有代碼）不收。
 - 學生優惠優先用一般的學生票（學生票、在學學生票…）；沒有才用限定學校或校園推廣方案。
 - 早鳥優惠一定要有截止時間（OPENTIX 票種的販售結束時間）。
+- 早鳥截止時間晚於活動結束日時，是主辦單位把年份填錯（例如說明寫「即日起至11/14止」，販售結束時間卻是隔年 11/14），
+  改成活動結束日之前、月日相同的那一年。
 - 優惠價必須低於同票區的全票價，也必須低於活動原價（最便宜票區可能沒有該優惠）；同一類優惠取最低價。
 """
 import collections
@@ -86,6 +88,18 @@ def pick_discounts(page: dict) -> list[dict]:
     return picked
 
 
+def fix_early_bird_year(end: str, event_end: str) -> str:
+    """早鳥截止（yyyy/mm/dd hh:mm）晚於活動結束日（yyyy/mm/dd）時，年份往前改到不晚於活動結束日。"""
+    if not end or not event_end:
+        return end
+    fixed = end
+    while fixed[:10] > event_end[:10]:
+        fixed = f"{int(fixed[:4]) - 1}{fixed[4:]}"
+    if fixed != end:
+        stats["優惠：早鳥截止晚於活動結束（主辦單位年份填錯，改成前一年）"] += 1
+    return fixed
+
+
 def write_csv(path, rows, columns):
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8-sig", newline="") as f:
@@ -135,6 +149,8 @@ def main():
                 stats["優惠：不低於活動原價（票區不同），捨棄"] += 1
                 continue
             stats[f"優惠：{d['DiscountTypeName']}"] += 1
+            if d["DiscountTypeName"] == "早鳥優惠":
+                d["DiscountEndDate"] = fix_early_bird_year(d["DiscountEndDate"], event["EventEndDate"])
             if d["DiscountTypeName"] == "早鳥優惠" and d["DiscountEndDate"][:10] < today:
                 stats["優惠：早鳥（已截止，仍記錄）"] += 1
             discounts.append({"EventKey": event["EventKey"], "EventTitle": event["EventTitle"], **d,

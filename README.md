@@ -59,6 +59,7 @@ Access 表單管理後台 (db/後台.accdb，見 docs/access-form-guide.md)  ⇄
 | `data/sheets/` | Google Sheet Query 用的攤平資料 | |
 | `docs/` | [系統建置與操作手冊](docs/setup-guide.md)、[資料表設計（8 張表）](docs/schema.md)、[Access 表單製作步驟](docs/access-form-guide.md)、[Google Sheet Query](docs/google-sheet-query.md) | 全組 |
 | `tests/` | 自動測試：API 角色權限、網頁端對端、Access 後台 | |
+| `tools/` | 一鍵環境建置（`setup.ps1`）、一鍵環境復原（`restore.ps1`）、啟動網站（`start.py`）、環境檢查（`check_env.py`）；說明見 [環境建置說明.md](環境建置說明.md) | |
 
 ## 第一次在自己電腦上執行
 
