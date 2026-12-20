@@ -50,10 +50,10 @@
 
 `avg()` 會自動略過空白（票價不明），和 Access 的 `Avg()` 略過 Null 一樣。
 
-### ③ 北部、有學生優惠、優惠價 300 元以下
+### ③ 北部、有學生優惠、最低優惠價 300 元以下
 
 ```
-=QUERY(活動!A:N, "select B, J, F, G where K = '北部' and H = '是' and G <= 300 order by G label B '活動', J '縣市', F '原價', G '學生價'", 1)
+=QUERY(活動!A:N, "select B, J, F, G where K = '北部' and H = '是' and G <= 300 order by G label B '活動', J '縣市', F '原價', G '最低優惠價'", 1)
 ```
 
 ### ④ 今天到月底之間有在舉辦的活動（日期區間重疊）

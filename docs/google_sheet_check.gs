@@ -20,7 +20,7 @@ const QUERIES = [
   ['Q2 各類別活動數與平均票價',
    '=QUERY(活動!A:N, "select C, count(A), avg(F) where A is not null group by C order by count(A) desc label C \'類別\', count(A) \'活動數\', avg(F) \'平均原價\'", 1)'],
   ['Q3 北部學生優惠300元以下',
-   '=QUERY(活動!A:N, "select B, J, F, G where K = \'北部\' and H = \'是\' and G <= 300 order by G label B \'活動\', J \'縣市\', F \'原價\', G \'學生價\'", 1)'],
+   '=QUERY(活動!A:N, "select B, J, F, G where K = \'北部\' and H = \'是\' and G <= 300 order by G label B \'活動\', J \'縣市\', F \'原價\', G \'最低優惠價\'", 1)'],
   ['Q4 今天到月底的活動',
    '=QUERY(活動!A:N, "select B, C, D, E, J where D <= date \'" & TEXT(EOMONTH(TODAY(), 0), "yyyy-mm-dd") & "\' and E >= date \'" & TEXT(TODAY(), "yyyy-mm-dd") & "\' order by E", 1)'],
   ['Q5 免費活動',

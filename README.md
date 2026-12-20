@@ -177,7 +177,7 @@ $env:EVENT_DB_PATH = "C:\完整路徑\活動資料庫.accdb"
 | DELETE | `/api/merchant/events/{id}?expect=狀態代碼` | 撤掉自己的活動：上架中 → 已下架；待審核、已退回沒人收藏就刪除，有人收藏改成已下架。`expect` 是畫面上看到的狀態，已經變了就不動作 | 商家 |
 | GET | `/api/merchant/summary` | 我的活動依審核狀態分組的場數與總收藏 | 商家 |
 | GET | `/api/merchant/venue-events?venue_id=&start_date=&end_date=&event_id=` | 同場館、日期重疊的已上架活動（上架表單避免撞期） | 商家 |
-| GET | `/api/admin/events` | 所有活動，參數 `status`（審核狀態代碼）、`keyword`、`page`、`page_size`；回傳各狀態筆數與這次自動下架的筆數 | 管理員 |
+| GET | `/api/admin/events` | 所有活動，參數 `status`（審核狀態代碼）、`keyword`、`category_id`、`city_id`、`source`（merchant 商家上架／other 其他）、`date_from`、`date_to`（yyyy-mm-dd）、`sort`（new 最新／start 開始日／end 結束日）、`page`、`page_size`；回傳各狀態筆數與這次自動下架的筆數 | 管理員 |
 | POST | `/api/admin/events/{id}/status` | `{status, reason}`，`status` 是審核狀態代碼（1 待審核、2 上架中、3 已退回、4 已下架）：待審核 → 2（通過）／3（退回，`reason` 必填）；上架中 → 4（違規下架，`reason` 必填）；已下架 → 2（重新上架，已結束的不行） | 管理員 |
 | GET | `/api/admin/stats` | 數據頁的管理員區塊：各審核狀態的活動數、各縣市上架中的活動數 | 管理員 |
 | GET | `/api/admin/events/{id}/similar` | 可能重複的活動（名稱相似、日期重疊，加上同場館或同縣市），最多 5 筆。`/api/admin/events` 的待審核活動也會附上 `Similar` | 管理員 |
